@@ -1,39 +1,68 @@
-# 源码构建
+# 从源码运行和打包 CPA Dock
 
-在 Windows 上安装 .NET 8 SDK。界面使用 WPF 和 [HandyControl](https://github.com/HandyOrg/HandyControl)。
+[项目首页](../README.md) · [使用与恢复](usage.md) · [Windows 构建流程](../.github/workflows/windows.yml)
+
+在 Windows 上安装 .NET 8 SDK。桌面界面使用 WPF 和 [HandyControl](https://github.com/HandyOrg/HandyControl)。运行测试只需要 .NET 工具链，公开内容检查和打包还需要 Python 3.12 或更高版本。
+
+## 运行与测试
+
+在 PowerShell 中克隆仓库，进入项目根目录。后续命令均从这里运行。
 
 ```powershell
 git clone https://github.com/ohhellojie/cpa-dock.git
 cd cpa-dock
 dotnet test tests/CPALauncher.Wpf.Tests/CPALauncher.Wpf.Tests.csproj -c Release
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-win-x64.ps1
+dotnet run --project src/CPALauncher.Wpf/CPALauncher.Wpf.csproj
 ```
 
-发布包生成在 `artifacts\release\`：
+CPA Dock 沿用 `CPALauncher` 项目名和设置目录。调试前先退出正在运行的启动器。若需要保留现有 CPA 进程，可选择「保留服务并退出」。
 
-- `CPA-Dock-win-x64-self-contained.zip`：Windows x64 下载包，运行 `CPA Dock.exe`。
-- `CPALauncher-win-x64-self-contained.zip`：旧版自动更新兼容包，保留 `CPALauncher.exe` 文件名。
-- `SHA256SUMS.txt`：两个下载包各自的校验值。
+## 按行为找源码
 
-两个包使用同一程序，均包含运行时。
+| 想了解的行为 | 实现与测试 |
+| --- | --- |
+| 服务有响应时，为什么还显示「外部运行」？ | [MainViewModel](../src/CPALauncher.Wpf/ViewModels/MainViewModel.cs) 将 HTTP 探测结果和 [CpaProcessManager](../src/CPALauncher.Wpf/Services/CpaProcessManager.cs) 的托管进程状态一起判断。见[生命周期测试](../tests/CPALauncher.Wpf.Tests/CpaLifecycleTests.cs)。 |
+| 导入凭证后，谁负责重启？ | [TokenImportService](../src/CPALauncher.Wpf/Services/TokenImportService.cs) 检查并写入文件，视图模型根据当前服务状态决定后续动作。见[凭证生效测试](../tests/CPALauncher.Wpf.Tests/MainViewModelTokenImportActivationTests.cs)。 |
+| CPA 更新失败后，如何恢复到先前状态？ | [CpaUpdateCoordinator](../src/CPALauncher.Wpf/Services/CpaUpdateCoordinator.cs) 协调替换、启动检查和回滚。见[更新事务测试](../tests/CPALauncher.Wpf.Tests/CpaTransactionTests.cs)。 |
+| 启动器如何替换自身？ | [热更新服务](../src/CPALauncher.Wpf/Services/LauncherHotUpdateService.cs) 准备文件，[PowerShell 脚本](../src/CPALauncher.Wpf/Services/ApplyLauncherUpdate.ps1) 执行替换，[恢复逻辑](../src/CPALauncher.Wpf/Services/LauncherUpdateRecovery.cs) 处理未完成的更新。见[恢复测试](../tests/CPALauncher.Wpf.Tests/UpdateRecoveryTests.cs)。 |
 
-图标源文件位于 `src/CPALauncher.Wpf/Assets/logo.svg`，运行 `scripts/build-icon.ps1` 可生成 PNG 和 ICO。
+图标源文件是 [logo.svg](../src/CPALauncher.Wpf/Assets/logo.svg)。修改图标后，运行 [build-icon.ps1](../scripts/build-icon.ps1) 生成 PNG 和 ICO。
 
-GitHub Actions 在 Windows 上运行测试，通过后生成下载包和校验文件，构建产物保留 14 天。Release 由维护者手动发布。
+## 生成 Windows x64 下载包
 
-## 公开内容检查
-
-检查脚本需要 Python 3.12 或更高版本，发布脚本也会调用它。
-
-提交或发布前执行：
+在完整的 Git 仓库中执行以下命令。[发布脚本](../scripts/publish-win-x64.ps1) 会检查源码和 Git 历史，调用 `dotnet publish`，再分别验证两个压缩包。
 
 ```powershell
-python scripts/privacy_guard.py --install-hooks
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish-win-x64.ps1
+```
+
+输出目录为 `artifacts\release\`。两个 ZIP 使用同一份程序，均包含 .NET 运行时。保留旧文件名是为了让早期版本的自动更新仍能找到程序。
+
+| 文件 | 用途 |
+| --- | --- |
+| `CPA-Dock-win-x64-self-contained.zip` | 新安装和手动升级，入口是 `CPA Dock.exe`。 |
+| `CPALauncher-win-x64-self-contained.zip` | 旧版自动更新，入口是 `CPALauncher.exe`。 |
+| `SHA256SUMS.txt` | 两个 ZIP 各自的 SHA-256 校验值。 |
+
+[包校验脚本](../scripts/verify-package.ps1) 检查文件清单、可执行文件与构建产物的哈希，以及程序和压缩包中的公开内容。构建后可用以下命令复核每个 ZIP 的哈希。核对下载文件时，请将路径换成实际下载目录，使用同一版本的校验清单。
+
+```powershell
+Get-FileHash .\artifacts\release\*.zip -Algorithm SHA256
+Get-Content .\artifacts\release\SHA256SUMS.txt
+```
+
+GitHub Actions 在 Windows Server 2022 和 2025 上运行测试，全部通过后在 Windows Server 2022 上打包。测试结果和构建产物保留 14 天，GitHub Release 由维护者手动发布。
+
+## 提交前检查
+
+首次配置本地仓库时，运行 `python scripts/privacy_guard.py --install-hooks` 安装提交和推送钩子。暂存准备提交的文件后执行以下检查。
+
+```powershell
+git diff --cached --check
+python scripts/privacy_guard.py --staged
 python scripts/privacy_guard.py --history
 ```
 
-本地钩子检查暂存文件、提交署名和可达的 Git 历史，CI 会重复检查。提交使用公开署名和 GitHub 提供的 noreply 邮箱；新的公开署名需加入 `.privacy-policy.json` 的允许名单。
+提交使用公开署名和 GitHub noreply 邮箱。新的公开署名需加入[隐私策略](../.privacy-policy.json)的允许名单。新增或替换图片时，先检查画面，再登记最终文件的 SHA-256。
 
-发布脚本还会检查程序和 ZIP 内部内容，无法读取或不支持的容器会中止打包。调试信息中的源码路径统一映射到 `/_/`；替换程序前先退出所有旧版实例。
-
-图片需先检查画面，再将最终文件的 SHA-256 加入 `.privacy-policy.json`。图片改变后，摘要未经审核就不能通过检查。凭证、运行数据、客户日志和内部开发计划保存在仓库外。
+调试信息中的源码路径统一映射到 `/_/`。无法读取或不支持的容器会中止打包。凭证、运行数据、客户日志和内部计划保存在仓库外。
