@@ -1,4 +1,4 @@
-﻿using System.Collections.Specialized;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -24,7 +24,7 @@ public partial class MainWindow
     private DispatcherTimer? _dragLeaveClearTimer;
     private bool _isLogScrollPending;
     private System.Windows.Size? _sizeBeforeMinimize;
-    private System.Windows.Size _lastNormalSize = new(900, 560);
+    private System.Windows.Size _lastNormalSize = new(960, 640);
 
     public MainWindow() : this(new MainViewModel()) { }
 
@@ -45,6 +45,7 @@ public partial class MainWindow
         catch { /* 图标加载失败不阻塞启动 */ }
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
+        PreviewKeyDown += OnShortcut;
     }
 
     public MainWindow(bool startMinimized) : this()
@@ -54,6 +55,27 @@ public partial class MainWindow
             WindowState = WindowState.Minimized;
             ShowInTaskbar = false;
         }
+    }
+
+    private void OnShortcut(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            vm.SelectedPage = 1;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (!LogSearchBox.IsVisible) return;
+                LogSearchBox.Focus();
+                LogSearchBox.SelectAll();
+            }, DispatcherPriority.Input);
+        }
+        else if (e.Key == Key.Escape && LogSearchBox.IsKeyboardFocusWithin)
+            vm.LogSearchText = "";
+        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
+            vm.RefreshCommand.Execute(null);
+        else return;
+        e.Handled = true;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -151,22 +173,23 @@ public partial class MainWindow
 
     private void ApplyLocalChromeTheme(bool isDark)
     {
-        SetSolidResource("SidebarBrush", isDark ? "#24262A" : "#FAFAFA");
-        SetSolidResource("InkBrush", isDark ? "#E8EAED" : "#23262C");
-        SetSolidResource("MutedBrush", isDark ? "#9DA3AE" : "#777D86");
-        SetSolidResource("SoftMutedBrush", isDark ? "#7D8595" : "#A0A6B1");
-        SetSolidResource("LineBrush", isDark ? "#343840" : "#E5E7EB");
-        SetSolidResource("CardBrush", isDark ? "#1C1E23" : "#FFFFFF");
-        SetSolidResource("PanelBrush", isDark ? "#24272D" : "#F5F6F7");
-        SetSolidResource("ActionBrush", isDark ? "#1C1E23" : "#FFFFFF");
-        SetSolidResource("ActionHoverBrush", isDark ? "#30343C" : "#EFF0F2");
-        SetSolidResource("DockPrimaryBackgroundBrush", isDark ? "#E8EAED" : "#292C31");
-        SetSolidResource("DockPrimaryForegroundBrush", isDark ? "#1C1E23" : "#FFFFFF");
-        SetSolidResource("AccentBrush", isDark ? "#E8EAED" : "#292C31");
-        SetSolidResource("LinkBrush", isDark ? "#E8EAED" : "#23262C");
-        SetSolidResource("AccentSoftBrush", isDark ? "#24272D" : "#F5F6F7");
-        SetSolidResource("SwitchBrush", isDark ? "#454B55" : "#CBCED3");
-        SetSolidResource("WindowBackgroundBrush", isDark ? "#1C1E23" : "#FFFFFF");
+        SetSolidResource("ErrorBrush", isDark ? "#FF9090" : "#BA2935");
+        SetSolidResource("SidebarBrush", isDark ? "#181A1F" : "#F6F8FB");
+        SetSolidResource("InkBrush", isDark ? "#F2F4F8" : "#10141B");
+        SetSolidResource("MutedBrush", isDark ? "#B6C1D1" : "#58647A");
+        SetSolidResource("SoftMutedBrush", isDark ? "#A8B4C6" : "#737F90");
+        SetSolidResource("LineBrush", isDark ? "#383E48" : "#DFE4EC");
+        SetSolidResource("CardBrush", isDark ? "#1C1F25" : "#FFFFFF");
+        SetSolidResource("PanelBrush", isDark ? "#14171D" : "#F6F8FC");
+        SetSolidResource("ActionBrush", isDark ? "#1C1F25" : "#FFFFFF");
+        SetSolidResource("ActionHoverBrush", isDark ? "#303847" : "#EFF4FF");
+        SetSolidResource("DockPrimaryBackgroundBrush", isDark ? "#285FD6" : "#0054ED");
+        SetSolidResource("DockPrimaryForegroundBrush", isDark ? "#FFFFFF" : "#FFFFFF");
+        SetSolidResource("AccentBrush", isDark ? "#90B5FF" : "#0054ED");
+        SetSolidResource("LinkBrush", isDark ? "#90B5FF" : "#0054ED");
+        SetSolidResource("AccentSoftBrush", isDark ? "#243656" : "#EFF5FF");
+        SetSolidResource("SwitchBrush", isDark ? "#566276" : "#A6B2C4");
+        SetSolidResource("WindowBackgroundBrush", isDark ? "#1C1F25" : "#FFFFFF");
     }
 
     private void SetSolidResource(string key, string color)
@@ -359,37 +382,39 @@ public partial class MainWindow
             ToolTipText = "CPA Dock",
         };
 
-        _trayIcon.TrayMouseDoubleClick += (_, _) =>
+        if (DataContext is MainViewModel vm)
         {
-            Show();
-            WindowState = WindowState.Normal;
-            Activate();
-        };
+            _trayIcon.SetBinding(TaskbarIcon.ToolTipTextProperty, new System.Windows.Data.Binding(nameof(vm.TrayStatus))
+            {
+                Source = vm, StringFormat = "CPA Dock · {0}"
+            });
+        }
+        _trayIcon.TrayMouseDoubleClick += (_, _) => ActivateFromSingleInstanceRequest();
 
-        var menu = new ContextMenu();
+        _trayIcon.ContextMenu = CreateTrayMenu();
+    }
 
-        var showItem = new MenuItem { Header = "显示主窗口", FontWeight = FontWeights.SemiBold };
-        showItem.Click += (_, _) => { Show(); WindowState = WindowState.Normal; Activate(); };
-        menu.Items.Add(showItem);
+    private ContextMenu CreateTrayMenu()
+    {
+        var menu = (ContextMenu)FindResource("TrayMenu");
+        menu.DataContext = DataContext;
+        // The popup lives in a separate presentation source. Refresh its palette on every open.
+        void RefreshTheme()
+        {
+            foreach (var key in new[] { "CardBrush", "InkBrush", "MutedBrush", "LineBrush", "ActionHoverBrush" })
+                menu.Resources[key] = FindResource(key);
+        }
+        RefreshTheme();
+        menu.Opened += (_, _) => RefreshTheme();
+        return menu;
+    }
 
-        menu.Items.Add(new Separator());
+    private void OnShowFromTray(object sender, RoutedEventArgs e) => ActivateFromSingleInstanceRequest();
 
-        var startItem = new MenuItem { Header = "启动 CPA", Command = (DataContext as MainViewModel)?.StartCommand };
-        menu.Items.Add(startItem);
-
-        var stopItem = new MenuItem { Header = "停止 CPA", Command = (DataContext as MainViewModel)?.StopCommand };
-        menu.Items.Add(stopItem);
-
-        var mgmtItem = new MenuItem { Header = "打开管理页", Command = (DataContext as MainViewModel)?.OpenManagementCommand };
-        menu.Items.Add(mgmtItem);
-
-        menu.Items.Add(new Separator());
-
-        var exitItem = new MenuItem { Header = "退出启动器" };
-        exitItem.Click += (_, _) => (DataContext as MainViewModel)?.ExitApplicationCommand.Execute(null);
-        menu.Items.Add(exitItem);
-
-        _trayIcon.ContextMenu = menu;
+    private void OnShowDiagnosticsFromTray(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.SelectedPage = 1;
+        ActivateFromSingleInstanceRequest();
     }
 
     protected override void OnStateChanged(EventArgs e)

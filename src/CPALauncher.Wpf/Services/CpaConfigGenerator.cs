@@ -9,12 +9,13 @@ public static class CpaConfigGenerator
     public static string WriteDefaultConfig(string configPath, string host, int port, string? proxyUrl, string? secretKey)
     {
         var effectiveSecretKey = ResolveManagementSecretKey(secretKey);
+        if (host.StartsWith('[') && host.EndsWith(']')) host = host[1..^1];
         var sb = new StringBuilder();
 
         sb.AppendLine("# Server host/interface to bind to.");
         sb.AppendLine("# Use \"127.0.0.1\" or \"localhost\" to restrict access to local machine only.");
         sb.AppendLine("# Use \"0.0.0.0\" to bind all interfaces.");
-        sb.AppendLine($"host: \"{host}\"");
+        sb.AppendLine($"host: {Quote(host)}");
 
         sb.AppendLine("# Server port");
         sb.AppendLine($"port: {port}");
@@ -28,7 +29,7 @@ public static class CpaConfigGenerator
         sb.AppendLine("# Management API settings");
         sb.AppendLine("remote-management:");
         sb.AppendLine("  allow-remote: false");
-        sb.AppendLine($"  secret-key: \"{effectiveSecretKey}\"");
+        sb.AppendLine($"  secret-key: {Quote(effectiveSecretKey)}");
         sb.AppendLine("  disable-control-panel: false");
         sb.AppendLine($"  panel-github-repository: \"{LauncherSetupDefaults.DefaultPanelGitHubRepository}\"");
 
@@ -61,7 +62,7 @@ public static class CpaConfigGenerator
 
         sb.AppendLine("# Proxy URL. Supports socks5/http/https protocols.");
         if (!string.IsNullOrWhiteSpace(proxyUrl))
-            sb.AppendLine($"proxy-url: \"{proxyUrl}\"");
+            sb.AppendLine($"proxy-url: {Quote(proxyUrl)}");
         else
             sb.AppendLine($"proxy-url: \"{LauncherSetupDefaults.DefaultProxyUrl}\"");
 
@@ -95,6 +96,9 @@ public static class CpaConfigGenerator
         AtomicFile.WriteText(configPath, sb.ToString(), configPath + ".bak");
         return effectiveSecretKey;
     }
+
+    // JSON double-quoted scalars are also valid YAML, including quotes and backslashes.
+    private static string Quote(string text) => System.Text.Json.JsonSerializer.Serialize(text);
 
     private static string ResolveManagementSecretKey(string? secretKey)
     {

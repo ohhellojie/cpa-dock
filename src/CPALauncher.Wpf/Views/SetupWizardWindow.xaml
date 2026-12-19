@@ -1,241 +1,132 @@
-<hc:Window x:Class="CPALauncher.Views.SetupWizardWindow"
-           xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-           xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-           xmlns:hc="https://handyorg.github.io/handycontrol"
-           Title="CPA 初始配置向导"
-           Width="540" Height="454"
-           WindowStartupLocation="CenterOwner"
-           ResizeMode="NoResize"
-           WindowStyle="None"
-           AllowsTransparency="True"
-           UseLayoutRounding="True"
-           SnapsToDevicePixels="True"
-           Background="Transparent"
-           BorderBrush="{DynamicResource WizardWindowEdgeBrush}"
-           BorderThickness="1">
+<Window x:Class="CPALauncher.Views.SetupWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="配置 CPA" Width="576" Height="546" Style="{x:Null}"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" WindowStyle="None"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        FontFamily="Microsoft YaHei UI" FontSize="15"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="LauncherDialogStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
 
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="0"
-                            ResizeBorderThickness="0"
-                            GlassFrameThickness="0"
-                            CornerRadius="12"
-                            UseAeroCaptionButtons="False"/>
-    </shell:WindowChrome.WindowChrome>
+            <Style x:Key="FieldLabel" TargetType="TextBlock">
+                <Setter Property="Height" Value="22"/>
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+                <Setter Property="Foreground" Value="{DynamicResource ModalInk}"/>
+                <Setter Property="Margin" Value="0,0,0,10"/>
+            </Style>
+            <Style x:Key="FieldHint" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15"/>
+                <Setter Property="Foreground" Value="{DynamicResource ModalMuted}"/>
+                <Setter Property="Margin" Value="12,0"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="IsHitTestVisible" Value="False"/>
+            </Style>
+            <Style x:Key="FieldError" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Foreground" Value="{DynamicResource ModalInvalid}"/>
+                <Setter Property="Height" Value="22"/>
+                <Setter Property="Padding" Value="0,2,0,0"/>
+                <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+            </Style>
+            <Style x:Key="FieldInput" TargetType="Control">
+                <Setter Property="Height" Value="38"/>
+                <Setter Property="Background" Value="{DynamicResource ModalInput}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ModalInk}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource ModalControlLine}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="FontSize" Value="15"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Control">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="10,0">
+                                <ScrollViewer x:Name="PART_ContentHost" Style="{x:Null}" Focusable="False"
+                                              VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden"
+                                              VerticalScrollBarVisibility="Hidden"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource ModalFocus}"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
 
-    <hc:Window.Resources>
-        <SolidColorBrush x:Key="WizardInkBrush" Color="#142233"/>
-        <SolidColorBrush x:Key="WizardMutedBrush" Color="#536376"/>
-        <SolidColorBrush x:Key="WizardLineBrush" Color="#D9E2EC"/>
-        <SolidColorBrush x:Key="WizardWindowEdgeBrush" Color="#EAF1F8"/>
-        <SolidColorBrush x:Key="WizardSurfaceBrush" Color="#F7FBFE"/>
-        <SolidColorBrush x:Key="WizardInputBrush" Color="#F8FBFE"/>
-        <SolidColorBrush x:Key="WizardActionBrush" Color="#F8FBFE"/>
-        <SolidColorBrush x:Key="WizardActionHoverBrush" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="WizardActionPressedBrush" Color="#EDF4FA"/>
-        <SolidColorBrush x:Key="WizardPrimaryHoverBrush" Color="#3FA36C"/>
-        <SolidColorBrush x:Key="WizardPrimaryPressedBrush" Color="#2F8C5A"/>
-        <LinearGradientBrush x:Key="WizardBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#F7FAFD" Offset="0"/>
-            <GradientStop Color="#EAF1F8" Offset="1"/>
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="WizardPrimaryBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#57B77C" Offset="0"/>
-            <GradientStop Color="#349866" Offset="1"/>
-        </LinearGradientBrush>
-
-        <Style x:Key="WizardTextBoxStyle" TargetType="TextBox">
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="Background" Value="{DynamicResource WizardInputBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource WizardLineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Foreground" Value="{DynamicResource WizardInkBrush}"/>
-            <Setter Property="hc:BorderElement.CornerRadius" Value="8"/>
-        </Style>
-
-        <Style x:Key="WizardPasswordBoxStyle" TargetType="PasswordBox">
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="Background" Value="{DynamicResource WizardInputBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource WizardLineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Foreground" Value="{DynamicResource WizardInkBrush}"/>
-            <Setter Property="hc:BorderElement.CornerRadius" Value="8"/>
-        </Style>
-
-        <Style x:Key="WizardButtonStyle" TargetType="Button">
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="MinWidth" Value="88"/>
-            <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Background" Value="{DynamicResource WizardActionBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource WizardLineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="{DynamicResource WizardInkBrush}"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Root"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource WizardActionHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource WizardActionPressedBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="WizardPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource WizardButtonStyle}">
-            <Setter Property="MinWidth" Value="112"/>
-            <Setter Property="Background" Value="{DynamicResource WizardPrimaryBrush}"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Root"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource WizardPrimaryHoverBrush}"/>
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource WizardPrimaryHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource WizardPrimaryPressedBrush}"/>
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource WizardPrimaryPressedBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </hc:Window.Resources>
-
-    <Border Background="{DynamicResource WizardBackgroundBrush}"
-            BorderBrush="{DynamicResource WizardWindowEdgeBrush}"
-            BorderThickness="1"
-            CornerRadius="12"
-            MouseLeftButtonDown="OnWindowMouseLeftButtonDown">
-
-        <Grid Margin="28,24,28,22">
+    <Grid Margin="12,14">
+        <Border Style="{StaticResource ModalFrame}"/>
+        <Grid Margin="30,0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="22"/>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="69"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0"
-                  Background="Transparent">
-                <StackPanel>
-                    <TextBlock Text="配置 CPA"
-                               FontSize="22"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource WizardInkBrush}"/>
-                </StackPanel>
-            </Grid>
-
-            <Border Grid.Row="2"
-                    Background="{DynamicResource WizardSurfaceBrush}"
-                    BorderBrush="{DynamicResource WizardLineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="10"
-                    Padding="18,16">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="88"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="14"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="14"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="14"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="监听地址"
-                               FontSize="13" VerticalAlignment="Center"
-                               Foreground="{DynamicResource WizardMutedBrush}"/>
-                    <TextBox Grid.Row="0" Grid.Column="1"
-                             x:Name="HostTextBox" Text="127.0.0.1"
-                             Style="{StaticResource WizardTextBoxStyle}"/>
-
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="监听端口"
-                               FontSize="13" VerticalAlignment="Center"
-                               Foreground="{DynamicResource WizardMutedBrush}"/>
-                    <hc:NumericUpDown Grid.Row="2" Grid.Column="1"
-                                      x:Name="PortNumericUpDown"
-                                      Value="8317" Minimum="1" Maximum="65535"
-                                      Height="34"
-                                      Padding="10,5"
-                                      Background="{DynamicResource WizardInputBrush}"
-                                      BorderBrush="{DynamicResource WizardLineBrush}"
-                                      BorderThickness="1"
-                                      FontSize="13"
-                                      Foreground="{DynamicResource WizardInkBrush}"
-                                      hc:BorderElement.CornerRadius="8"/>
-
-                    <TextBlock Grid.Row="4" Grid.Column="0" Text="代理地址"
-                               FontSize="13" VerticalAlignment="Center"
-                               Foreground="{DynamicResource WizardMutedBrush}"/>
-                    <TextBox Grid.Row="4" Grid.Column="1"
-                             x:Name="ProxyUrlTextBox"
-                             Style="{StaticResource WizardTextBoxStyle}"
-                             hc:InfoElement.Placeholder="可选"/>
-
-                    <TextBlock Grid.Row="6" Grid.Column="0" Text="管理密钥"
-                               FontSize="13" VerticalAlignment="Top"
-                               Margin="0,7,0,0"
-                               Foreground="{DynamicResource WizardMutedBrush}"/>
-                    <StackPanel Grid.Row="6" Grid.Column="1">
-                        <PasswordBox x:Name="SecretKeyPasswordBox"
-                                     Style="{StaticResource WizardPasswordBoxStyle}"/>
-                        <TextBlock Text="留空自动生成"
-                                   FontSize="12" Margin="0,7,0,0"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource WizardMutedBrush}"/>
-                    </StackPanel>
-                </Grid>
+            <Border Background="Transparent" Padding="0,21,32,14" MouseLeftButtonDown="OnDragTitle">
+                <TextBlock Text="配置 CPA" Style="{StaticResource ModalTitle}"/>
             </Border>
+            <ScrollViewer Grid.Row="1" Focusable="False" Style="{x:Null}" Padding="0"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="只在这台电脑上使用时，保留默认地址和端口即可。"
+                               FontSize="15" MinHeight="51" TextWrapping="Wrap" Foreground="{DynamicResource ModalMuted}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="21"/>
+                            <ColumnDefinition Width="140"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="监听地址" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="HostTextBox" AutomationProperties.Name="监听地址"
+                                     Style="{StaticResource FieldInput}" SpellCheck.IsEnabled="False"/>
+                            <TextBlock x:Name="HostError" Style="{StaticResource FieldError}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="端口" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="PortTextBox" AutomationProperties.Name="监听端口"
+                                     Style="{StaticResource FieldInput}" InputMethod.IsInputMethodEnabled="False"/>
+                            <TextBlock x:Name="PortError" Style="{StaticResource FieldError}"/>
+                        </StackPanel>
+                    </Grid>
 
-            <StackPanel Grid.Row="4"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right">
-                <Button Content="跳过"
-                        Style="{StaticResource WizardButtonStyle}"
-                        Margin="0,0,12,0"
-                        Click="OnSkipClick"/>
-                <Button Content="完成配置"
-                        Style="{StaticResource WizardPrimaryButtonStyle}"
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="代理地址" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="可选" FontSize="13" Foreground="{DynamicResource ModalMuted}" Margin="14,1,0,0"/>
+                    </StackPanel>
+                    <Grid>
+                        <TextBox x:Name="ProxyUrlTextBox" AutomationProperties.Name="代理地址（可选）"
+                                 Style="{StaticResource FieldInput}" SpellCheck.IsEnabled="False"/>
+                        <TextBlock x:Name="ProxyHint" Text="例如 http://127.0.0.1:7890" Style="{StaticResource FieldHint}"/>
+                    </Grid>
+                    <TextBlock x:Name="ProxyError" Style="{StaticResource FieldError}" Height="37" Padding="0,6,0,0"/>
+
+                    <TextBlock Text="管理密钥" Style="{StaticResource FieldLabel}"/>
+                    <Grid>
+                        <PasswordBox x:Name="SecretKeyPasswordBox" AutomationProperties.Name="管理密钥（可选）"
+                                     Style="{StaticResource FieldInput}"/>
+                        <TextBlock x:Name="SecretHint" Text="留空自动生成" Style="{StaticResource FieldHint}"/>
+                    </Grid>
+                    <TextBlock Text="生成后可在概览中复制，密钥不会自动写入剪贴板。"
+                               FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource ModalMuted}"/>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,31">
+                <Button Content="稍后配置" IsCancel="True" Width="107" Margin="0,0,12,0"
+                        Style="{StaticResource ModalButton}" BorderBrush="Transparent"/>
+                <Button Content="保存配置" Width="132" IsDefault="True" Style="{StaticResource ModalPrimary}"
                         Click="OnFinishClick"/>
             </StackPanel>
         </Grid>
-    </Border>
-</hc:Window>
+        <Button Style="{StaticResource ModalClose}" Click="OnClose"/>
+    </Grid>
+</Window>

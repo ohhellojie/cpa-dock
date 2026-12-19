@@ -21,7 +21,8 @@ CPA Dock 沿用 `CPALauncher` 项目名和设置目录。调试前先退出正�
 
 | 想了解的行为 | 实现与测试 |
 | --- | --- |
-| 服务有响应时，为什么还显示「外部运行」？ | [MainViewModel](../src/CPALauncher.Wpf/ViewModels/MainViewModel.cs) 将 HTTP 探测结果和 [CpaProcessManager](../src/CPALauncher.Wpf/Services/CpaProcessManager.cs) 的托管进程状态一起判断。见[生命周期测试](../tests/CPALauncher.Wpf.Tests/CpaLifecycleTests.cs)。 |
+| 服务有响应时，为什么还显示「外部运行」？ | [MainViewModel](../src/CPALauncher.Wpf/ViewModels/MainViewModel.cs) 将 [HTTP 探测结果](../src/CPALauncher.Wpf/Services/ServiceProbe.cs)和 [CpaProcessManager](../src/CPALauncher.Wpf/Services/CpaProcessManager.cs) 的托管进程状态一起判断。见[生命周期测试](../tests/CPALauncher.Wpf.Tests/CpaLifecycleTests.cs)。 |
+| 如何分享排查信息？ | [诊断摘要](../src/CPALauncher.Wpf/ViewModels/MainViewModel.Overview.cs)只拼接状态字段。[日志脱敏](../src/CPALauncher.Wpf/Services/DiagnosticLogRedactor.cs)处理复制和导出的文本，界面使用[单独的日志格式](../src/CPALauncher.Wpf/Views/LogLineConverter.cs)。 |
 | 导入凭证后，谁负责重启？ | [TokenImportService](../src/CPALauncher.Wpf/Services/TokenImportService.cs) 检查并写入文件，视图模型根据当前服务状态决定后续动作。见[凭证生效测试](../tests/CPALauncher.Wpf.Tests/MainViewModelTokenImportActivationTests.cs)。 |
 | CPA 更新失败后，如何恢复到先前状态？ | [CpaUpdateCoordinator](../src/CPALauncher.Wpf/Services/CpaUpdateCoordinator.cs) 协调替换、启动检查和回滚。见[更新事务测试](../tests/CPALauncher.Wpf.Tests/CpaTransactionTests.cs)。 |
 | 启动器如何替换自身？ | [热更新服务](../src/CPALauncher.Wpf/Services/LauncherHotUpdateService.cs) 准备文件，[PowerShell 脚本](../src/CPALauncher.Wpf/Services/ApplyLauncherUpdate.ps1) 执行替换，[恢复逻辑](../src/CPALauncher.Wpf/Services/LauncherUpdateRecovery.cs) 处理未完成的更新。见[恢复测试](../tests/CPALauncher.Wpf.Tests/UpdateRecoveryTests.cs)。 |

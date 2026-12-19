@@ -14,7 +14,7 @@ namespace CPALauncher.ViewModels;
 public partial class MainViewModel
 {
     private int _selectedPage;
-    private int _recentLogCapacity = 3;
+    private int _recentLogCapacity = 1;
     private int _logScope;
     private string _logSearchText = "";
     private string _lastCheckedText = "尚未检查";
@@ -24,6 +24,8 @@ public partial class MainViewModel
     private DateTime _lastCredentialCheck;
     private readonly ConcurrentQueue<string> _pendingOutput = new();
     private int _outputFlushScheduled;
+    private bool _isFlushingOutput;
+    private bool _startupProcessExited;
 
     public int SelectedPage { get => _selectedPage; set => SetProperty(ref _selectedPage, value); }
     public bool AutoScrollLogs { get; set; } = true;
@@ -35,6 +37,7 @@ public partial class MainViewModel
         capacity = Math.Clamp(capacity, 1, 100);
         if (_recentLogCapacity == capacity) return;
         _recentLogCapacity = capacity;
+        OnPropertyChanged(nameof(IsRecentExpanded));
         OnPropertyChanged(nameof(RecentActivityLines));
     }
     public Visibility RecentEmptyVisibility => DiagnosticLines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -43,30 +46,32 @@ public partial class MainViewModel
     public string LogSearchText
     {
         get => _logSearchText;
-        set { if (SetProperty(ref _logSearchText, value)) DiagnosticView.Refresh(); }
+        set { if (SetProperty(ref _logSearchText, value)) RefreshLogFilter(); }
     }
     public int LogScope
     {
         get => _logScope;
-        set { if (SetProperty(ref _logScope, value)) DiagnosticView.Refresh(); }
+        set { if (SetProperty(ref _logScope, value)) RefreshLogFilter(); }
     }
 
     public Visibility WelcomeVisibility => _runtimeInfo is null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ServiceVisibility => _runtimeInfo is null ? Visibility.Collapsed : Visibility.Visible;
     public Visibility StartActionVisibility => CanStart() ? Visibility.Visible : Visibility.Collapsed;
     public Visibility StopActionVisibility => CanStop() ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility ReadyActionVisibility => _serviceReachable ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility ExternalNoticeVisibility => _statusPalette == StatusPalette.External ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ReadyActionVisibility => CanOpenManagementPage() ? Visibility.Visible : Visibility.Collapsed;
     public string EndpointDisplay => FormatConfigurationValue(_runtimeInfo?.BaseUrl ?? "尚未配置");
     public string CredentialsSummary => _credentialsSummary;
+    public string CredentialFileCount => CredentialsSummary.Replace(" 个文件", " 个");
     public string CredentialActivationHint => _processManager.IsManagedProcessRunning
         ? "导入后会自动重启 CPA，请避开正在使用的请求。"
         : _statusPalette == StatusPalette.External ? "导入后请在原程序中重启 CPA。"
         : "导入到当前认证目录，启动 CPA 后生效。";
-    public string ProcessCheckText => _processManager.IsManagedProcessRunning ? $"运行中 · PID {ManagedProcessId}"
+    public string ProcessCheckText => _processManager.IsManagedProcessRunning ? $"运行中   •   PID {ManagedProcessId}"
+        : _currentStatus == LauncherStatus.StartFailed ? (_startupProcessExited ? "已退出" : "启动失败")
         : _statusPalette == StatusPalette.External ? "外部运行" : "无托管进程";
     public string ConfigurationCheckText => _runtimeInfo is null ? _lastConfigurationError ?? "未配置" : "可读取";
-    public string HttpCheckText => _runtimeInfo is null ? "未配置" : _serviceReachable ? "响应正常" : "未响应";
+    public string HttpCheckText => _runtimeInfo is null ? "未检查" : _probeResult.StatusCode == 200 ? "200 OK"
+        : _probeResult.Description == "未能连接" ? "未收到响应" : _probeResult.Description;
     public string ListenerDisplay => FormatConfigurationValue(_runtimeInfo is null ? "等待配置" : $"{_runtimeInfo.BindHost}:{_runtimeInfo.Port}");
 
     public ICommand GoOverviewCommand { get; private set; } = null!;
@@ -85,12 +90,14 @@ public partial class MainViewModel
     {
         DiagnosticView = CollectionViewSource.GetDefaultView(DiagnosticLines);
         DiagnosticView.Filter = item => item is string line && DiagnosticLogFilter.Matches(line, LogSearchText, LogScope);
-        DiagnosticLines.CollectionChanged += (_, _) =>
+        DiagnosticLines.CollectionChanged += (_, e) =>
         {
-            OnPropertyChanged(nameof(RecentActivityLines));
-            OnPropertyChanged(nameof(RecentEmptyVisibility));
-            OnPropertyChanged(nameof(RecentActivityVisibility));
-            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+            {
+                EmptyLogHint = "日志已清空。收到新记录后会自动显示在这里。";
+                OnPropertyChanged(nameof(EmptyLogHint));
+            }
+            if (!_isFlushingOutput) NotifyRecentActivity();
         };
         SetLightThemeCommand = new RelayCommand(() => IsDarkMode = false);
         SetDarkThemeCommand = new RelayCommand(() => IsDarkMode = true);
@@ -102,11 +109,12 @@ public partial class MainViewModel
             try { await RunFirstTimeSetupAsync(); await RefreshAsync(true); }
             catch (Exception ex)
             {
+                UpdateStatusText = "安装未完成，请查看诊断";
                 AddDiagnosticLine($"[launcher] 安装失败：{ex.Message}");
                 MessageBox.Show(ex.Message, "安装失败", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally { IsUpdateInProgress = false; }
-        }, () => CanRunUpdateCommand());
+        }, () => CanRunUpdateCommand() && !_processManager.IsManagedProcessRunning && _runtimeInfo is null);
         ImportCredentialsCommand = new RelayCommand(async () =>
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
@@ -114,9 +122,14 @@ public partial class MainViewModel
                 Title = "导入 CPA 凭证", Filter = "JSON 凭证 (*.json)|*.json", Multiselect = true,
             };
             if (dialog.ShowDialog(Application.Current.MainWindow) == true) await ImportDroppedTokensAsync(dialog.FileNames);
-        }, () => !string.IsNullOrWhiteSpace(_authDirectory));
-        CopyServiceUrlCommand = new RelayCommand(() => CopyText(_runtimeInfo?.BaseUrl ?? "", "服务地址已复制"), () => _runtimeInfo is not null);
-        CopyVisibleLogsCommand = new RelayCommand(() => CopyText(string.Join(Environment.NewLine, DiagnosticView.Cast<string>()), "当前日志已复制"));
+        }, () => !string.IsNullOrWhiteSpace(_authDirectory) && !IsUpdateInProgress && !_updateRecoveryBlocked);
+        CopyServiceUrlCommand = new RelayCommand(() => CopyText(_runtimeInfo?.BaseUrl ?? "", "已复制服务地址"), () => _runtimeInfo is not null);
+        CopyVisibleLogsCommand = new RelayCommand(() =>
+        {
+            var lines = PrepareLogsForSharing(DiagnosticView.Cast<string>()).ToArray();
+            CopyText(string.Join(Environment.NewLine, lines), $"已复制 {lines.Length} 行。分享前请复核内容。");
+        }, () => !DiagnosticView.IsEmpty);
+        ClearLogFiltersCommand = new RelayCommand(() => { LogSearchText = ""; LogScope = 0; });
         OpenAuthDirectoryCommand = new RelayCommand(() => OpenExistingPath(_authDirectory), () => Directory.Exists(_authDirectory));
         OpenConfigurationFileCommand = new RelayCommand(() =>
         {
@@ -130,13 +143,25 @@ public partial class MainViewModel
         }, () => File.Exists(_configPath));
     }
 
-    private static void CopyText(string text, string notice)
+    private IEnumerable<string> PrepareLogsForSharing(IEnumerable<string> lines)
+        => lines.Select(line => DiagnosticLogRedactor.Redact(line, _settings.ManagementSecretKey));
+
+    public string EmptyLogHint { get; private set; } = "收到新记录后会自动显示在这里。";
+    public ICommand ClearLogFiltersCommand { get; private set; } = null!;
+
+    private void RefreshLogFilter()
+    {
+        DiagnosticView.Refresh();
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void CopyText(string text, string notice)
     {
         try
         {
             if (string.IsNullOrEmpty(text)) return;
             Clipboard.SetText(text);
-            MessageBox.Show(notice, "已复制", MessageBoxButton.OK, MessageBoxImage.Information);
+            ShowNotice(notice);
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "复制失败", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
@@ -149,9 +174,11 @@ public partial class MainViewModel
 
     private void NotifyExperienceState()
     {
+        NotifySettingsPage();
+        NotifyOverviewState();
         foreach (var name in new[] { nameof(WelcomeVisibility), nameof(ServiceVisibility), nameof(StartActionVisibility),
-                     nameof(StopActionVisibility), nameof(ReadyActionVisibility), nameof(ExternalNoticeVisibility), nameof(EndpointDisplay),
-                     nameof(CredentialsSummary), nameof(CredentialActivationHint), nameof(ProcessCheckText),
+                     nameof(StopActionVisibility), nameof(ReadyActionVisibility), nameof(EndpointDisplay),
+                     nameof(CredentialsSummary), nameof(CredentialFileCount), nameof(CredentialActivationHint), nameof(ProcessCheckText),
                      nameof(ConfigurationCheckText), nameof(HttpCheckText), nameof(ListenerDisplay) })
             OnPropertyChanged(name);
     }
@@ -169,11 +196,21 @@ public partial class MainViewModel
         }
         catch { _credentialsSummary = "无法读取"; }
         OnPropertyChanged(nameof(CredentialsSummary));
+        OnPropertyChanged(nameof(CredentialFileCount));
+    }
+
+    private void NotifyRecentActivity()
+    {
+        OnPropertyChanged(nameof(ActivityVisibility));
+        OnPropertyChanged(nameof(RecentActivityLines));
+        OnPropertyChanged(nameof(RecentEmptyVisibility));
+        OnPropertyChanged(nameof(RecentActivityVisibility));
+        CommandManager.InvalidateRequerySuggested();
     }
 
     private void QueueProcessOutput(string line)
     {
-        _pendingOutput.Enqueue(line);
+        _pendingOutput.Enqueue(DiagnosticLogRedactor.MaskManagementKey(line, _settings.ManagementSecretKey));
         // Bound the producer queue as well as the visible history during bursts.
         while (_pendingOutput.Count > 400) _pendingOutput.TryDequeue(out _);
         ScheduleOutputFlush();
@@ -186,15 +223,28 @@ public partial class MainViewModel
             Interlocked.CompareExchange(ref _outputFlushScheduled, 1, 0) != 0) return;
         dispatcher.BeginInvoke(() =>
         {
-            try
-            {
-                for (var i = 0; i < 200 && _pendingOutput.TryDequeue(out var line); i++) AddDiagnosticLine(line);
-            }
+            try { FlushOutputBatch(); }
             finally
             {
                 Interlocked.Exchange(ref _outputFlushScheduled, 0);
                 if (!_pendingOutput.IsEmpty) ScheduleOutputFlush();
             }
         }, DispatcherPriority.Background);
+    }
+
+    private void FlushOutputBatch()
+    {
+        if (_pendingOutput.IsEmpty) return;
+        // Keep individual changes for the filtered list, but rebuild the overview only once per batch.
+        _isFlushingOutput = true;
+        try
+        {
+            for (var i = 0; i < 200 && _pendingOutput.TryDequeue(out var line); i++) AddDiagnosticLine(line);
+        }
+        finally
+        {
+            _isFlushingOutput = false;
+            NotifyRecentActivity();
+        }
     }
 }

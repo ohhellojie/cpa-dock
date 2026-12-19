@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -8,124 +7,105 @@ namespace CPALauncher.Views;
 
 public partial class LauncherDialogWindow
 {
-    private MessageBoxResult _result = MessageBoxResult.None;
+    public MessageBoxResult Result { get; private set; }
 
     public LauncherDialogWindow(string caption, string message, MessageBoxButton button, MessageBoxImage image,
-        string? yesText = null, string? noText = null, string? cancelText = null)
+        string? yesText = null, string? noText = null, string? cancelText = null,
+        IReadOnlyList<(string Label, string Value)>? details = null, bool destructive = false,
+        bool? focusCancel = null, bool monospace = false)
     {
         InitializeComponent();
-        WindowThemeResources.ApplyDialogResources(Resources, WindowThemeResources.IsDarkModeEnabled());
-        DataContext = new LauncherDialogViewModel(caption, message, image);
-        BuildButtons(button, yesText, noText, cancelText);
-        ContentRendered += (_, _) => WindowPlacement.CenterOverOwner(this);
+        Title = caption;
+        MessageText.Text = message;
+        Width = 24 + (button == MessageBoxButton.YesNoCancel ? 572 : monospace ? 536 : 504);
+        if (details is { Count: > 0 })
+        {
+            DetailBox.Visibility = Visibility.Visible;
+            foreach (var (label, value) in details) AddDetail(label, value, monospace);
+        }
+
+        var initial = BuildButtons(button, yesText, noText, cancelText, destructive, focusCancel ?? true);
+        WindowThemeResources.ConfigureModal(this, initial);
     }
 
-    public MessageBoxResult Result => _result;
-
-    private void BuildButtons(MessageBoxButton button, string? yesText, string? noText, string? cancelText)
+    private void AddDetail(string label, string value, bool monospace)
     {
-        switch (button)
+        var row = new Grid { MinHeight = 31 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(101) });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        var key = new TextBlock { Text = label, FontSize = 14, Margin = new Thickness(0, 6, 8, 6), TextWrapping = TextWrapping.Wrap };
+        key.SetResourceReference(TextBlock.ForegroundProperty, "ModalMuted");
+        var text = new TextBlock
+        {
+            Text = value, FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            FontFamily = monospace ? new FontFamily("Consolas, Microsoft YaHei UI") : FontFamily,
+            Margin = new Thickness(0, 6, 0, 6), VerticalAlignment = VerticalAlignment.Center
+        };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "ModalInk");
+        Grid.SetColumn(text, 1);
+        row.Children.Add(key);
+        row.Children.Add(text);
+        DetailRows.Children.Add(row);
+    }
+
+    private Button BuildButtons(MessageBoxButton type, string? yes, string? no, string? cancel,
+        bool destructive, bool focusCancel)
+    {
+        var actionStyle = destructive ? "ModalDanger" : "ModalPrimary";
+        Button? safe = null;
+        Button primary;
+        switch (type)
         {
             case MessageBoxButton.OKCancel:
-                AddButton("取消", MessageBoxResult.Cancel, isPrimary: false);
-                AddButton("确定", MessageBoxResult.OK, isPrimary: true);
+                safe = AddButton(cancel ?? no ?? "取消", MessageBoxResult.Cancel);
+                primary = AddButton(yes ?? "确定", MessageBoxResult.OK, actionStyle);
                 break;
             case MessageBoxButton.YesNo:
-                AddButton(noText ?? "否", MessageBoxResult.No, isPrimary: false);
-                AddButton(yesText ?? "是", MessageBoxResult.Yes, isPrimary: true);
+                safe = AddButton(no ?? "否", MessageBoxResult.No);
+                primary = AddButton(yes ?? "是", MessageBoxResult.Yes, actionStyle);
                 break;
             case MessageBoxButton.YesNoCancel:
-                AddButton(cancelText ?? "取消", MessageBoxResult.Cancel, isPrimary: false);
-                AddButton(noText ?? "否", MessageBoxResult.No, isPrimary: false);
-                AddButton(yesText ?? "是", MessageBoxResult.Yes, isPrimary: true);
+                safe = AddButton(cancel ?? "取消", MessageBoxResult.Cancel);
+                AddButton(yes ?? "是", MessageBoxResult.Yes, destructive ? "ModalDanger" : "ModalButton");
+                primary = AddButton(no ?? "否", MessageBoxResult.No, "ModalPrimary");
                 break;
             default:
-                AddButton("确定", MessageBoxResult.OK, isPrimary: true);
+                primary = AddButton(yes ?? "确定", MessageBoxResult.OK, "ModalPrimary");
                 break;
         }
+
+        // Closing with Esc, Alt+F4 or the title button always chooses the non-destructive result.
+        var dismiss = safe ?? primary;
+        Result = (MessageBoxResult)dismiss.Tag;
+        dismiss.IsCancel = true;
+        var initial = destructive || focusCancel ? dismiss : primary;
+        initial.IsDefault = true;
+        return initial;
     }
 
-    private void AddButton(string text, MessageBoxResult result, bool isPrimary)
+    private Button AddButton(string text, MessageBoxResult result, string style = "ModalButton")
     {
         var button = new Button
         {
             Content = text,
-            Style = (Style)FindResource(isPrimary ? "DialogPrimaryButtonStyle" : "DialogButtonStyle"),
-            Margin = new Thickness(ButtonPanel.Children.Count == 0 ? 0 : 10, 0, 0, 0),
-            IsDefault = isPrimary,
-            IsCancel = result == MessageBoxResult.Cancel || result == MessageBoxResult.No,
+            Tag = result,
+            Style = (Style)FindResource(style),
+            Margin = new Thickness(ButtonPanel.Children.Count == 0 ? 0 : 12, 6, 0, 6),
+            Padding = new Thickness(18, 0, 18, 0)
         };
-
         button.Click += (_, _) =>
         {
-            _result = result;
-            DialogResult = true;
+            Result = result;
             Close();
         };
-
         ButtonPanel.Children.Add(button);
+        return button;
     }
 
-    private void OnWindowMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void OnDragTitle(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed && !IsInteractiveElement(e.OriginalSource as DependencyObject))
-        {
-            DragMove();
-        }
+        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
     }
 
-    private static bool IsInteractiveElement(DependencyObject? source)
-    {
-        while (source is not null)
-        {
-            if (source is ButtonBase)
-            {
-                return true;
-            }
-
-            source = VisualTreeHelper.GetParent(source);
-        }
-
-        return false;
-    }
-
-    private void OnWindowKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Escape)
-        {
-            return;
-        }
-
-        _result = MessageBoxResult.Cancel;
-        DialogResult = true;
-        Close();
-    }
-
-    private sealed class LauncherDialogViewModel
-    {
-        public LauncherDialogViewModel(string caption, string message, MessageBoxImage image)
-        {
-            Caption = caption;
-            Message = message;
-            (IconGlyph, ToneText, ToneBrush) = ResolveTone(image);
-        }
-
-        public string Caption { get; }
-        public string Message { get; }
-        public string IconGlyph { get; }
-        public string ToneText { get; }
-        public Brush ToneBrush { get; }
-
-        private static (string glyph, string toneText, Brush brush) ResolveTone(MessageBoxImage image)
-        {
-            return image switch
-            {
-                MessageBoxImage.Error => ("\uE783", "操作未完成", new SolidColorBrush(Color.FromRgb(210, 75, 75))),
-                MessageBoxImage.Warning => ("\uE7BA", "需要确认", new SolidColorBrush(Color.FromRgb(221, 138, 31))),
-                MessageBoxImage.Question => ("\uE9CE", "请选择下一步", new SolidColorBrush(Color.FromRgb(64, 132, 196))),
-                MessageBoxImage.Information => ("\uE946", "状态提示", new SolidColorBrush(Color.FromRgb(68, 163, 110))),
-                _ => ("\uE946", "状态提示", new SolidColorBrush(Color.FromRgb(64, 132, 196))),
-            };
-        }
-    }
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
 }

@@ -8,4 +8,5 @@ public enum LauncherStatus
     Running,
     StartFailed,
     Stopping,
+    AddressInUse,
 }

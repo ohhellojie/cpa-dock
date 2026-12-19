@@ -22,14 +22,17 @@
       "4b0d5853508af877b162c4364aa17440597341ac08612fbe98cd00838d734153",
       "72185ac927bd03a62f448bd0fa41297d46cf09ac554bdee7e9d2d8dd41599dbe",
       "a58560bcaee5be4f0610b032ef4a465fb54b66947bf5739a4001ddb3f426d324",
-      "bca5adebaa91c6f4dd9800f561040022ddebb455757690ee1ae4a147dae480ff"
+      "bca5adebaa91c6f4dd9800f561040022ddebb455757690ee1ae4a147dae480ff",
+      "f9bd10ec4b01c8a57d8414faed1cad256893641fb0cfe9df5dec9047ae3cfd1b"
     ],
     "src/CPALauncher.Wpf/Assets/app.ico": [
+      "0571927ddf0aacf1457d7ff5ff0adb601e9513f6a06dd19c4131ff8d7d2669e1",
       "702f050ab9f8bee1b3a36c8dc7279bbd6f941b16542cfad3293fccd3f4bd4fa4",
       "902d0e9b6b7b43b90712550f3e20c447dfe5cf975f0b0187fdcf8425352965f1",
       "b094c9b0cac21265e66cda5af84e0ef31b38601a0bc2099dedb18758e078825f"
     ],
     "src/CPALauncher.Wpf/Assets/logo.png": [
+      "40c0127357eeb4b14f0295e2219ce758a2c94befcb9d135a391144f74f0304f7",
       "8cc14cee9e021215d4f91a2113c0f41b3f05ad3ebc2aba2f73c387bdef101fdf"
     ]
   },

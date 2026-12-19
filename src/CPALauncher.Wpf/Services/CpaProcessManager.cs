@@ -1,6 +1,6 @@
-using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 
 namespace CPALauncher.Services;
 
@@ -8,24 +8,24 @@ public sealed class CpaProcessManager : IDisposable
 {
     private const int MaxBufferedLines = 400;
     private readonly object syncRoot = new();
-    private readonly ConcurrentQueue<string> recentOutput = new();
-    private Process? managedProcess;
-    private Process? stoppingProcess;
+    private readonly Queue<string> recentOutput = new(MaxBufferedLines);
+    private Session? current;
+    private bool disposed;
+
+    private sealed class Session(Process process)
+    {
+        public Process Process { get; } = process;
+        public bool StopRequested { get; set; }
+        public TaskCompletionSource OutputClosed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ErrorClosed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<bool> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 
     public event EventHandler<string>? OutputReceived;
 
     public event EventHandler<int>? ProcessExited;
 
-    public bool IsManagedProcessRunning
-    {
-        get
-        {
-            lock (syncRoot)
-            {
-                return managedProcess is { HasExited: false };
-            }
-        }
-    }
+    public bool IsManagedProcessRunning => ManagedProcessId.HasValue;
 
     public int? ManagedProcessId
     {
@@ -33,154 +33,146 @@ public sealed class CpaProcessManager : IDisposable
         {
             lock (syncRoot)
             {
-                return managedProcess is { HasExited: false } process ? process.Id : null;
+                return current?.Process is { HasExited: false } process ? process.Id : null;
             }
         }
     }
 
-    public IReadOnlyList<string> GetRecentOutput() => recentOutput.ToArray();
+    public IReadOnlyList<string> GetRecentOutput()
+    {
+        lock (syncRoot) return recentOutput.ToArray();
+    }
 
     public void ClearRecentOutput()
     {
-        while (recentOutput.TryDequeue(out _))
-        {
-        }
+        lock (syncRoot) recentOutput.Clear();
     }
 
-    public Task<ProcessCommandResult> StartAsync(string executablePath, string configPath)
+    public async Task<ProcessCommandResult> StartAsync(string executablePath, string configPath)
     {
         if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
-        {
-            return Task.FromResult(ProcessCommandResult.Failed("找不到 cli-proxy-api.exe。"));
-        }
+            return ProcessCommandResult.Failed("找不到 cli-proxy-api.exe。");
 
         if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
-        {
-            return Task.FromResult(ProcessCommandResult.Failed("找不到 config.yaml。"));
-        }
+            return ProcessCommandResult.Failed("找不到 config.yaml。");
 
-        lock (syncRoot)
+        ProcessCommandResult result;
+        string? startedLine;
+        while (true)
         {
-            if (managedProcess is { HasExited: false } process)
+            Task previousExit;
+            lock (syncRoot)
             {
-                return Task.FromResult(ProcessCommandResult.Succeeded($"CPA 已在运行，PID={process.Id}"));
-            }
+                if (disposed) return ProcessCommandResult.Failed("启动器正在退出。");
+                if (current is null)
+                {
+                    result = StartUnderLock(executablePath, configPath, out startedLine);
+                    break;
+                }
+                if (!current.Process.HasExited)
+                {
+                    if (current.StopRequested) return ProcessCommandResult.Failed("CPA 正在停止，请稍后重试。");
+                    return ProcessCommandResult.Succeeded($"CPA 已在运行，PID={current.Process.Id}", true);
+                }
 
-            managedProcess?.Dispose();
-            managedProcess = null;
+                // Keep the previous process's last messages out of the next session.
+                previousExit = current.Finished.Task;
+            }
+            await previousExit.ConfigureAwait(false);
         }
 
-        ClearRecentOutput();
+        if (startedLine is not null) OutputReceived?.Invoke(this, startedLine);
+        return result;
+    }
 
+    private ProcessCommandResult StartUnderLock(string executablePath, string configPath, out string? startedLine)
+    {
+        startedLine = null;
+        Process? process = null;
         try
         {
-            var process = BuildProcess(executablePath, configPath);
-            process.OutputDataReceived += (_, args) => HandleOutput("stdout", args.Data);
-            process.ErrorDataReceived += (_, args) => HandleOutput("stderr", args.Data);
-            process.Exited += (_, _) => HandleProcessExited(process);
+            process = BuildProcess(executablePath, configPath);
+            var session = new Session(process);
+            process.OutputDataReceived += (_, args) => ReadLine(session, "stdout", args.Data, session.OutputClosed);
+            process.ErrorDataReceived += (_, args) => ReadLine(session, "stderr", args.Data, session.ErrorClosed);
+            process.Exited += (_, _) => _ = FinishExitAsync(session);
 
             if (!process.Start())
             {
                 process.Dispose();
-                return Task.FromResult(ProcessCommandResult.Failed("CPA 进程启动失败，系统没有返回有效进程句柄。"));
+                return ProcessCommandResult.Failed("CPA 进程启动失败，系统没有返回有效进程句柄。");
             }
 
-            lock (syncRoot)
-            {
-                managedProcess = process;
-            }
-
+            current = session;
+            recentOutput.Clear();
+            process.EnableRaisingEvents = true;
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
-            HandleOutput("launcher", $"已启动 CPA 进程，PID={process.Id}");
-
-            return Task.FromResult(ProcessCommandResult.Succeeded($"CPA 已启动，PID={process.Id}"));
+            var pid = process.Id;
+            startedLine = AppendUnderLock("launcher", $"已启动 CPA 进程，PID={pid}");
+            return ProcessCommandResult.Succeeded($"CPA 已启动，PID={pid}");
         }
         catch (Exception ex)
         {
-            return Task.FromResult(ProcessCommandResult.Failed($"启动 CPA 失败：{ex.Message}"));
+            if (current is not null)
+            {
+                try
+                {
+                    if (!current.Process.HasExited) current.Process.Kill(entireProcessTree: true);
+                }
+                catch (Exception stopError)
+                {
+                    return ProcessCommandResult.Failed($"启动 CPA 失败：{ex.Message}。停止进程失败：{stopError.Message}");
+                }
+                current.Finished.TrySetResult(false);
+                current = null;
+            }
+            process?.Dispose();
+            return ProcessCommandResult.Failed($"启动 CPA 失败：{ex.Message}");
         }
     }
 
     public async Task<ProcessCommandResult> StopAsync()
     {
-        Process? process;
+        Session session;
+        string? stoppingLine = null;
         lock (syncRoot)
         {
-            process = managedProcess;
-            if (process is null || process.HasExited)
-            {
-                managedProcess = null;
+            if (current is null)
                 return ProcessCommandResult.Succeeded("当前没有由启动器托管的 CPA 进程。", true);
-            }
 
-            stoppingProcess = process;
-        }
-
-        try
-        {
-            var processId = TryGetProcessId(process);
-            HandleOutput("launcher", processId.HasValue
-                ? $"正在停止 CPA 进程，PID={processId.Value}"
-                : "正在停止 CPA 进程。");
-
-            if (!HasProcessAlreadyExited(process))
+            session = current;
+            var process = session.Process;
+            if (!session.StopRequested && !process.HasExited)
             {
+                session.StopRequested = true;
                 try
                 {
                     process.Kill(entireProcessTree: true);
+                    stoppingLine = AppendUnderLock("launcher", $"正在停止 CPA 进程，PID={process.Id}");
                 }
-                catch (InvalidOperationException) when (HasProcessAlreadyExited(process))
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or AggregateException)
                 {
-                    return ProcessCommandResult.Succeeded("CPA 进程在停止过程中已自行退出。", true);
-                }
-                catch (ObjectDisposedException) when (HasProcessAlreadyExited(process))
-                {
-                    return ProcessCommandResult.Succeeded("CPA 进程在停止过程中已自行退出。", true);
-                }
-                catch (Win32Exception) when (HasProcessAlreadyExited(process))
-                {
-                    return ProcessCommandResult.Succeeded("CPA 进程在停止过程中已自行退出。", true);
+                    if (!process.HasExited)
+                    {
+                        session.StopRequested = false;
+                        return ProcessCommandResult.Failed($"停止 CPA 失败：{ex.Message}");
+                    }
                 }
             }
+        }
 
-            try
-            {
-                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            }
-            catch (InvalidOperationException) when (HasProcessAlreadyExited(process))
-            {
-            }
-            catch (ObjectDisposedException) when (HasProcessAlreadyExited(process))
-            {
-            }
-
-            return ProcessCommandResult.Succeeded("CPA 已停止。");
-        }
-        catch (InvalidOperationException) when (HasProcessAlreadyExited(process))
+        if (stoppingLine is not null) OutputReceived?.Invoke(this, stoppingLine);
+        try
         {
-            return ProcessCommandResult.Succeeded("CPA 进程在停止过程中已自行退出。", true);
+            return await session.Finished.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false)
+                ? ProcessCommandResult.Succeeded("CPA 已停止。")
+                : ProcessCommandResult.Failed("启动器已退出，无法确认 CPA 是否停止。");
         }
-        catch (ObjectDisposedException) when (HasProcessAlreadyExited(process))
+        catch (TimeoutException)
         {
-            return ProcessCommandResult.Succeeded("CPA 进程在停止过程中已自行退出。", true);
-        }
-        catch (Win32Exception) when (HasProcessAlreadyExited(process))
-        {
-            return ProcessCommandResult.Succeeded("CPA 进程在停止过程中已自行退出。", true);
-        }
-        catch (Exception ex)
-        {
-            if (HasProcessAlreadyExited(process))
-            {
-                return ProcessCommandResult.Succeeded("CPA 进程在停止过程中已退出。", true);
-            }
-
-            return ProcessCommandResult.Failed($"停止 CPA 失败：{ex.Message}");
-        }
-        finally
-        {
-            ReleaseStoppingProcess(process);
+            lock (syncRoot) session.StopRequested = false;
+            return ProcessCommandResult.Failed("等待 CPA 退出超时，请重试。");
         }
     }
 
@@ -188,9 +180,11 @@ public sealed class CpaProcessManager : IDisposable
     {
         lock (syncRoot)
         {
-            managedProcess?.Dispose();
-            managedProcess = null;
-            stoppingProcess = null;
+            disposed = true;
+            // Detach only. Closing the launcher can intentionally leave CPA running.
+            current?.Process.Dispose();
+            current?.Finished.TrySetResult(false);
+            current = null;
         }
     }
 
@@ -205,9 +199,10 @@ public sealed class CpaProcessManager : IDisposable
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
                 CreateNoWindow = true,
             },
-            EnableRaisingEvents = true,
         };
 
         process.StartInfo.ArgumentList.Add("--config");
@@ -215,120 +210,64 @@ public sealed class CpaProcessManager : IDisposable
         return process;
     }
 
-    private void HandleOutput(string source, string? line)
+    private void ReadLine(Session session, string source, string? line, TaskCompletionSource closed)
     {
-        if (string.IsNullOrWhiteSpace(line))
+        if (line is null)
         {
+            closed.TrySetResult();
             return;
         }
+        if (string.IsNullOrWhiteSpace(line)) return;
 
-        var formatted = $"[{DateTime.Now:HH:mm:ss}] {source} | {line}";
-        recentOutput.Enqueue(formatted);
-        while (recentOutput.Count > MaxBufferedLines && recentOutput.TryDequeue(out _))
+        string formatted;
+        lock (syncRoot)
         {
+            if (current != session) return;
+            formatted = AppendUnderLock(source, line);
         }
-
         OutputReceived?.Invoke(this, formatted);
     }
 
-    private void HandleProcessExited(Process process)
+    private string AppendUnderLock(string source, string line)
     {
-        var exitCode = process.ExitCode;
-        var shouldDisposeImmediately = false;
+        var formatted = $"[{DateTime.Now:HH:mm:ss}] {source} | {line}";
+        if (recentOutput.Count == MaxBufferedLines) recentOutput.Dequeue();
+        recentOutput.Enqueue(formatted);
+        return formatted;
+    }
 
+    private async Task FinishExitAsync(Session session)
+    {
+        // Exited may run inside HasExited, before asynchronous stdout/stderr have reached EOF.
+        try
+        {
+            await Task.WhenAll(session.OutputClosed.Task, session.ErrorClosed.Task)
+                .WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        }
+        catch (TimeoutException)
+        {
+            // An inherited pipe can remain open even after CPA has exited.
+        }
+
+        int exitCode;
+        string exitedLine;
         lock (syncRoot)
         {
-            if (ReferenceEquals(managedProcess, process))
-            {
-                managedProcess = null;
-            }
-
-            shouldDisposeImmediately = !ReferenceEquals(stoppingProcess, process);
+            if (current != session) return;
+            exitCode = session.Process.ExitCode;
+            session.Process.Dispose();
+            current = null;
+            exitedLine = AppendUnderLock("launcher", $"CPA 进程已退出，ExitCode={exitCode}");
         }
 
-        HandleOutput("launcher", $"CPA 进程已退出，ExitCode={exitCode}");
-        ProcessExited?.Invoke(this, exitCode);
-
-        if (shouldDisposeImmediately)
-        {
-            SafeDisposeProcess(process);
-        }
-    }
-
-    private void ReleaseStoppingProcess(Process? process)
-    {
-        if (process is null)
-        {
-            return;
-        }
-
-        var shouldDispose = HasProcessAlreadyExited(process);
-        lock (syncRoot)
-        {
-            if (ReferenceEquals(stoppingProcess, process))
-            {
-                stoppingProcess = null;
-            }
-
-            if (shouldDispose && ReferenceEquals(managedProcess, process))
-            {
-                managedProcess = null;
-            }
-        }
-
-        if (shouldDispose)
-        {
-            SafeDisposeProcess(process);
-        }
-    }
-
-    private static bool HasProcessAlreadyExited(Process process)
-    {
         try
         {
-            return process.HasExited;
+            OutputReceived?.Invoke(this, exitedLine);
+            ProcessExited?.Invoke(this, exitCode);
         }
-        catch (ObjectDisposedException)
+        finally
         {
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            return true;
-        }
-        catch (Win32Exception)
-        {
-            return true;
-        }
-    }
-
-    private static int? TryGetProcessId(Process process)
-    {
-        try
-        {
-            return process.Id;
-        }
-        catch (ObjectDisposedException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-    }
-
-    private static void SafeDisposeProcess(Process process)
-    {
-        try
-        {
-            process.Dispose();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-        catch (InvalidOperationException)
-        {
+            session.Finished.TrySetResult(true);
         }
     }
 }

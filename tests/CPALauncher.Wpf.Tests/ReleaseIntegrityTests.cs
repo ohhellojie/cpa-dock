@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
@@ -41,19 +42,21 @@ public sealed class ReleaseIntegrityTests : IDisposable
             ExpectedSha256 = integrity switch { "match" => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
                 "mismatch" => new string('0', 64), "invalid" => "not-a-hash", _ => null },
         };
+        var progress = new CaptureProgress();
         bool success; string message;
         if (product == "cpa")
         {
-            var result = await new CpaUpdateService(client).ApplyUpdateAsync(info, target);
+            var result = await new CpaUpdateService(client).ApplyUpdateAsync(info, target, progress);
             (success, message) = result;
         }
         else
         {
-            var result = await new LauncherHotUpdateService(client).PrepareHotUpdateAsync(info, target);
+            var result = await new LauncherHotUpdateService(client).PrepareHotUpdateAsync(info, target, progress);
             success = result.Success; message = result.Message;
             if (result.Package is { } package) Directory.Delete(Path.GetDirectoryName(package.ApplyScriptPath)!, true);
         }
         Assert.Equal(integrity == "match", success);
+        Assert.Equal(success, progress.Reports.Contains((bytes.Length, bytes.Length)));
         Assert.Equal(success && product == "cpa" ? "replacement" : "original", File.ReadAllText(target));
         Assert.Equal(integrity is "missing" or "invalid" ? 0 : 1, requests);
         if (!success) Assert.Contains("SHA256", message);
@@ -93,6 +96,79 @@ public sealed class ReleaseIntegrityTests : IDisposable
         var result = await new CpaUpdateService(client).CheckForUpdateAsync("owner/repo", "v1.0.0");
         Assert.Equal(expected ? CpaUpdateCheckStatus.UpdateAvailable : CpaUpdateCheckStatus.CheckFailed, result.Status);
         if (expected) Assert.Equal(hash, result.UpdateInfo!.ExpectedSha256!.ToLowerInvariant());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FragmentedDownload_CoalescesProgressAndReportsVerifiedCompletion(bool knownSize)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+        using (var entry = zip.CreateEntry("cli-proxy-api.exe", CompressionLevel.NoCompression).Open())
+            entry.Write(new byte[1024 * 1024]);
+        var bytes = stream.ToArray();
+        using var body = new FragmentedStream(bytes);
+        using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.OK) { Content = new StreamContent(body) }));
+        var progress = new CaptureProgress();
+        var watch = Stopwatch.StartNew();
+        var result = await new CpaUpdateService(client).ApplyUpdateAsync(
+            PackageInfo(bytes, knownSize ? bytes.Length : 0), Path.Combine(root, "cli-proxy-api.exe"), progress);
+
+        Assert.True(result.Success, result.Message);
+        Assert.InRange(progress.Reports.Count, 1, 1 + (int)(watch.ElapsedMilliseconds / 100));
+        Assert.Equal((bytes.LongLength, bytes.LongLength), progress.Reports[^1]);
+        Assert.Single(progress.Reports, p => p.downloaded == p.total);
+    }
+
+    [Theory]
+    [InlineData(256, true, 0)]
+    [InlineData(256, false, 512)]
+    [InlineData(8192, false, 4096)]
+    public async Task WrongLength_StopsAtFirstMismatchAndPreservesInstallation(int publishedSize, bool hasHeader, int expectedRead)
+    {
+        var target = Path.Combine(root, "cli-proxy-api.exe");
+        File.WriteAllText(target, "original");
+        var bytes = new byte[4096];
+        using var body = new FragmentedStream(bytes);
+        using var content = new StreamContent(body);
+        if (hasHeader) content.Headers.ContentLength = bytes.Length;
+        using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.OK) { Content = content }));
+        var progress = new CaptureProgress();
+        var result = await new CpaUpdateService(client).ApplyUpdateAsync(PackageInfo(bytes, publishedSize), target, progress);
+
+        Assert.False(result.Success);
+        Assert.Equal(expectedRead, body.BytesRead);
+        Assert.DoesNotContain(progress.Reports, p => p.downloaded >= p.total);
+        Assert.Equal("original", File.ReadAllText(target));
+        Assert.Empty(Directory.GetDirectories(root));
+    }
+
+    private static CpaUpdateInfo PackageInfo(byte[] bytes, long size) => new()
+    {
+        TagName = "v9.0.0", NewVersion = new(9, 0), AssetDownloadUrl = "https://example.invalid/package.zip",
+        AssetSize = size, ReleaseUrl = "https://example.invalid/release",
+        ExpectedSha256 = Convert.ToHexString(SHA256.HashData(bytes)),
+    };
+
+    private sealed class FragmentedStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => false;
+        public int BytesRead { get; private set; }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Read(buffer.Span[..Math.Min(256, buffer.Length)]);
+            BytesRead += count;
+            return ValueTask.FromResult(count);
+        }
+    }
+
+    private sealed class CaptureProgress : IProgress<(long downloaded, long total)>
+    {
+        public List<(long downloaded, long total)> Reports { get; } = [];
+        public void Report((long downloaded, long total) value) => Reports.Add(value);
     }
 
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> response) : HttpMessageHandler

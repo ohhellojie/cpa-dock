@@ -1,176 +1,46 @@
 <Window x:Class="CPALauncher.Views.LauncherDialogWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="{Binding Caption}"
-        Width="560"
-        SizeToContent="Height"
-        WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize"
-        WindowStyle="None"
-        AllowsTransparency="True"
-        Background="Transparent"
-        ShowInTaskbar="False"
-        UseLayoutRounding="True"
-        SnapsToDevicePixels="True"
-        KeyDown="OnWindowKeyDown">
-
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="0"
-                            ResizeBorderThickness="0"
-                            GlassFrameThickness="0"
-                            CornerRadius="12"
-                            UseAeroCaptionButtons="False"/>
-    </shell:WindowChrome.WindowChrome>
-
+        Width="528" MaxHeight="600" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" WindowStyle="None"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        FontFamily="Microsoft YaHei UI" FontSize="15" Style="{x:Null}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
-        <SolidColorBrush x:Key="DialogInkBrush" Color="#142233"/>
-        <SolidColorBrush x:Key="DialogMutedBrush" Color="#536376"/>
-        <SolidColorBrush x:Key="DialogLineBrush" Color="#D9E2EC"/>
-        <SolidColorBrush x:Key="DialogWindowEdgeBrush" Color="#EAF1F8"/>
-        <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F7FBFE"/>
-        <SolidColorBrush x:Key="DialogActionBrush" Color="#F8FBFE"/>
-        <SolidColorBrush x:Key="DialogActionHoverBrush" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="DialogActionPressedBrush" Color="#EDF4FA"/>
-        <SolidColorBrush x:Key="DialogPrimaryHoverBrush" Color="#3FA36C"/>
-        <SolidColorBrush x:Key="DialogPrimaryPressedBrush" Color="#2F8C5A"/>
-        <LinearGradientBrush x:Key="DialogBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#F7FAFD" Offset="0"/>
-            <GradientStop Color="#EAF1F8" Offset="1"/>
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="DialogPrimaryBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#57B77C" Offset="0"/>
-            <GradientStop Color="#349866" Offset="1"/>
-        </LinearGradientBrush>
-
-        <Style x:Key="DialogButtonStyle" TargetType="Button">
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="MinWidth" Value="88"/>
-            <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Background" Value="{DynamicResource DialogActionBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource DialogLineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="{DynamicResource DialogInkBrush}"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Root"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource DialogActionHoverBrush}"/>
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource DialogLineBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource DialogActionPressedBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="DialogPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DialogButtonStyle}">
-            <Setter Property="Background" Value="{DynamicResource DialogPrimaryBrush}"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Root"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource DialogPrimaryHoverBrush}"/>
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource DialogPrimaryHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource DialogPrimaryPressedBrush}"/>
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource DialogPrimaryPressedBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="LauncherDialogStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Window.Resources>
 
-    <Border Background="{DynamicResource DialogBackgroundBrush}"
-            BorderBrush="{DynamicResource DialogWindowEdgeBrush}"
-            BorderThickness="1"
-            CornerRadius="12"
-            MouseLeftButtonDown="OnWindowMouseLeftButtonDown">
-
-        <Grid Margin="26,24,26,22">
+    <Grid Margin="12,10,12,18">
+        <Border Style="{StaticResource ModalFrame}"/>
+        <Grid Margin="30,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="18"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="24"/>
+                <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0"
-                  Background="Transparent">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="14"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <Border Width="42"
-                        Height="42"
-                        CornerRadius="21"
-                        Background="{Binding ToneBrush}">
-                    <TextBlock Text="{Binding IconGlyph}"
-                               FontFamily="Segoe MDL2 Assets"
-                               FontSize="18"
-                               Foreground="White"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"/>
-                </Border>
-
-                <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Caption}"
-                               FontSize="20"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource DialogInkBrush}"/>
-                </StackPanel>
-            </Grid>
-
-            <Border Grid.Row="2"
-                    Background="{DynamicResource DialogSurfaceBrush}"
-                    BorderBrush="{DynamicResource DialogLineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="10"
-                    Padding="16,14">
-                <TextBlock Text="{Binding Message}"
-                           FontSize="14"
-                           LineHeight="22"
-                           Foreground="{DynamicResource DialogInkBrush}"
-                           TextWrapping="Wrap"/>
+            <Border Background="Transparent" Padding="0,21,32,14" MinHeight="69" MouseLeftButtonDown="OnDragTitle">
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                           MaxHeight="64" TextTrimming="CharacterEllipsis" Style="{StaticResource ModalTitle}"/>
             </Border>
-
-            <StackPanel x:Name="ButtonPanel"
-                        Grid.Row="4"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right"/>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Padding="0" Focusable="False" Style="{x:Null}">
+                <StackPanel>
+                    <TextBlock x:Name="MessageText" Foreground="{DynamicResource ModalMuted}"
+                               FontSize="15" TextWrapping="Wrap" LineStackingStrategy="BlockLineHeight"
+                               LineHeight="25" Margin="0,0,0,8"/>
+                    <Border x:Name="DetailBox" Visibility="Collapsed" Margin="0,10,0,0"
+                            Background="{DynamicResource ModalSubtle}" CornerRadius="6" Padding="14,9">
+                        <StackPanel x:Name="DetailRows"/>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+            <WrapPanel x:Name="ButtonPanel" Grid.Row="2" Orientation="Horizontal"
+                       HorizontalAlignment="Right" Margin="0,21,0,22"/>
         </Grid>
-    </Border>
+        <Button Style="{StaticResource ModalClose}" Click="OnClose"/>
+    </Grid>
 </Window>

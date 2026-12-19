@@ -84,9 +84,11 @@ $ReadmePath = Join-Path $PackageDir "README.txt"
 @(
     "CPA Dock",
     "",
-    "1. 解压到任意目录，运行 CPA Dock.exe。",
-    "2. 点击安装 CPA，或在设置中选择已有 CPA 程序与 config.yaml。",
-    "3. 启动 CPA，打开管理页。",
+    "1. 解压到可写目录，运行 CPA Dock.exe。",
+    "2. 点击「安装 CPA」，或点「选择已有安装」指定程序和 YAML 配置。",
+    "3. 看到「已停止」时点击「启动服务」。若显示「地址有响应，未托管」，请在原程序中管理。",
+    "",
+    "按 F5 重新检查，按 Ctrl+F 搜索日志。需要帮助时，可在诊断页复制摘要。",
     "",
     "设置：%AppData%\CPALauncher\settings.json",
     "https://github.com/ohhellojie/cpa-dock"

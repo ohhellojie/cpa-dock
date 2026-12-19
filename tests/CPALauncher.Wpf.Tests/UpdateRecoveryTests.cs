@@ -235,6 +235,8 @@ public sealed class UpdateRecoveryTests : IDisposable
     { public void Report((long, long) value) => action(value); }
     private sealed class InterruptedStream : MemoryStream
     {
+        // Simulate a chunked response so the length check cannot mask the connection reset.
+        public override bool CanSeek => false;
         private bool read;
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {

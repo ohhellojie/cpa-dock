@@ -30,13 +30,16 @@ public partial class MainViewModel : ViewModelBase
     private bool _isRefreshing;
     private bool _forceConfigurationRefreshPending;
     private string? _lastConfigurationError;
-    private bool _serviceReachable;
+    private ServiceProbe _probeResult = ServiceProbe.Pending;
+    private bool _serviceReachable => _probeResult.Ready;
+    private int _serviceRevision;
+    private bool _waitingForStartup;
     private bool _updateRecoveryBlocked;
     public bool CanEditSettings => !IsUpdateInProgress && !_updateRecoveryBlocked && _settingsStore.CanSave;
     private bool _startupTimedOut;
     private bool _isLoadingSettings;
     private readonly WindowsStartupManager _startupManager = new();
-    private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(2) };
+    private readonly HttpClient _httpClient = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(2) };
     private readonly HttpClient _downloadHttpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
     private readonly TokenImportService _tokenImportService = new();
     private readonly TokenDropEvaluator _tokenDropEvaluator = new();
@@ -143,6 +146,8 @@ public partial class MainViewModel : ViewModelBase
         {
             if (SetProperty(ref _executablePath, value))
             {
+                if (!_isLoadingSettings && !string.Equals(_settings.ExecutablePath, value, StringComparison.OrdinalIgnoreCase))
+                    _settings.LastInstalledCpaVersion = null;
                 _settings.ExecutablePath = value;
                 SaveSettings();
                 OnPropertyChanged(nameof(CurrentCpaVersionDisplay));
@@ -158,7 +163,11 @@ public partial class MainViewModel : ViewModelBase
         {
             if (SetProperty(ref _configPath, value))
             {
+                // Remember the original path for older settings before switching configurations.
+                if (!_isLoadingSettings && _settings.ManagementSecretKey is not null)
+                    _settings.ManagementKeyConfigPath ??= _settings.ConfigPath ?? "";
                 _settings.ConfigPath = value;
+                NotifyManagementSecretKeyChanged();
                 SaveSettings();
                 NotifyConfigurationInfoChanged();
             }
@@ -247,11 +256,11 @@ public partial class MainViewModel : ViewModelBase
     public string ConfigurationInfoVisibilityToolTip =>
         _isConfigurationInfoHidden ? "显示配置区域信息" : "隐藏配置区域信息";
 
-    public string ExecutablePathDisplay => FormatConfigurationValue(_executablePath);
+    public string ExecutablePathDisplay => string.IsNullOrWhiteSpace(_executablePath) ? "选择 cli-proxy-api.exe" : FormatConfigurationValue(_executablePath);
 
     public string ExecutablePathToolTip => FormatConfigurationToolTip(_executablePath);
 
-    public string ConfigPathDisplay => FormatConfigurationValue(_configPath);
+    public string ConfigPathDisplay => string.IsNullOrWhiteSpace(_configPath) ? "选择 config.yaml 或 .yml 文件" : FormatConfigurationValue(_configPath);
 
     public string ConfigPathToolTip => FormatConfigurationToolTip(_configPath);
 
@@ -275,21 +284,12 @@ public partial class MainViewModel : ViewModelBase
 
     public string AuthDirectoryToolTip => FormatConfigurationToolTip(_authDirectory);
 
-    public string ManagementSecretKeyDisplay =>
-        _isConfigurationInfoHidden && HasManagementSecretKey
-            ? HiddenConfigurationValue
-            : string.IsNullOrWhiteSpace(_settings.ManagementSecretKey)
-                ? "未保存"
-                : MaskManagementSecretKey(_settings.ManagementSecretKey);
+    public string ManagementSecretKeyDisplay => HasManagementSecretKey ? "••••••••" : "未保存";
+    public string ManagementSecretKeyToolTip => HasManagementSecretKey ? "点击右侧按钮复制管理密钥" : "CPA Dock 未保存此配置的管理密钥";
 
-    public string ManagementSecretKeyToolTip =>
-        _isConfigurationInfoHidden && HasManagementSecretKey
-            ? HiddenConfigurationValue
-            : string.IsNullOrWhiteSpace(_settings.ManagementSecretKey)
-                ? "未保存管理密钥"
-                : _settings.ManagementSecretKey;
-
-    public bool HasManagementSecretKey => !string.IsNullOrWhiteSpace(_settings.ManagementSecretKey);
+    public bool HasManagementSecretKey => !string.IsNullOrWhiteSpace(_settings.ManagementSecretKey)
+        && !string.IsNullOrWhiteSpace(_configPath)
+        && string.Equals(_settings.ManagementKeyConfigPath ?? _settings.ConfigPath, _configPath, StringComparison.OrdinalIgnoreCase);
 
     public string CurrentCpaVersionDisplay =>
         FormatVersionForDisplay(ResolveCurrentCpaVersionForUpdateCheck());
@@ -444,6 +444,8 @@ public partial class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(UpdateCardText));
                 OnPropertyChanged(nameof(UpdateActionText));
                 OnPropertyChanged(nameof(CanEditSettings));
+                OnPropertyChanged(nameof(UpdateProgressVisibility));
+                NotifyExperienceState();
                 CommandManager.InvalidateRequerySuggested();
             }
         }
@@ -470,7 +472,7 @@ public partial class MainViewModel : ViewModelBase
         {
             if (string.IsNullOrWhiteSpace(_updateStatusText))
             {
-                return "暂无新版本";
+                return "未检查";
             }
 
             return _updateStatusText
@@ -504,7 +506,7 @@ public partial class MainViewModel : ViewModelBase
             }
 
             return _updateStatusText.StartsWith("发现新版本", StringComparison.Ordinal)
-                ? "立即更新"
+                ? "查看更新"
                 : "检查更新";
         }
     }
@@ -522,7 +524,7 @@ public partial class MainViewModel : ViewModelBase
 
             return _pendingLauncherUpdateInfo is not null
                    && _launcherUpdateStatusText.StartsWith("发现新版本", StringComparison.Ordinal)
-                ? "立即更新"
+                ? "查看更新"
                 : "检查更新";
         }
     }
@@ -565,10 +567,16 @@ public partial class MainViewModel : ViewModelBase
         set => SetProperty(ref _isImportNoticeVisible, value);
     }
 
+    public Visibility CopyNoticeVisibility => ImportNoticeText.StartsWith("已复制", StringComparison.Ordinal)
+        ? Visibility.Visible : Visibility.Collapsed;
+
     public string ImportNoticeText
     {
         get => _importNoticeText;
-        set => SetProperty(ref _importNoticeText, value);
+        set
+        {
+            if (SetProperty(ref _importNoticeText, value)) OnPropertyChanged(nameof(CopyNoticeVisibility));
+        }
     }
 
     public Visibility UpdateProgressVisibility =>
@@ -616,27 +624,30 @@ public partial class MainViewModel : ViewModelBase
 
         // Initialize commands
         StartCommand = new RelayCommand(StartServiceAsync, () => CanStart());
-        StopCommand = new RelayCommand(StopServiceAsync, () => CanStop());
-        RefreshCommand = new RelayCommand(() => RefreshAsync(forceConfiguration: true));
-        OpenManagementCommand = new RelayCommand(OpenManagementPage, () => !string.IsNullOrEmpty(_managementUrl));
+        StopCommand = new RelayCommand(ConfirmStopServiceAsync, CanStop);
+        RefreshCommand = new RelayCommand(() => RefreshAsync(forceConfiguration: true), () => !_waitingForStartup && _currentStatus != LauncherStatus.Stopping);
+        CopyReportCommand = new RelayCommand(CopyReport);
+        ResumeSetupCommand = new RelayCommand(ResumeSetupAsync, CanResumeSetup);
+        OpenManagementCommand = new RelayCommand(OpenManagementPage, CanOpenManagementPage);
         OpenRepositoryCommand = new RelayCommand(OpenRepositoryPage);
         OpenCpaRepositoryCommand = new RelayCommand(OpenCpaRepositoryPage);
         OpenLogsCommand = new RelayCommand(OpenLogsDirectory, () => !string.IsNullOrEmpty(_logDirectory));
         CheckForUpdateCommand = new RelayCommand(CheckForUpdateAsync, CanRunUpdateCommand);
         CheckLauncherUpdateCommand = new RelayCommand(CheckLauncherUpdateAsync, CanRunUpdateCommand);
         CheckAllUpdatesCommand = new RelayCommand(CheckAllUpdatesAsync, CanRunUpdateCommand);
-        BrowseExecutableCommand = new RelayCommand(BrowseExecutable);
-        BrowseConfigCommand = new RelayCommand(BrowseConfig);
+        BrowseExecutableCommand = new RelayCommand(BrowseExecutable, CanSwitchInstallation);
+        BrowseConfigCommand = new RelayCommand(BrowseConfig, CanSwitchInstallation);
         OpenExecutableDirCommand = new RelayCommand(OpenExecutableDirectory, () => !string.IsNullOrEmpty(_executablePath));
         OpenConfigDirCommand = new RelayCommand(OpenConfigDirectory, () => !string.IsNullOrEmpty(_configPath));
         CopyManagementSecretKeyCommand = new RelayCommand(CopyManagementSecretKey, () => HasManagementSecretKey);
-        CopyLogsCommand = new RelayCommand(CopyLogs);
-        ExportLogsCommand = new RelayCommand(ExportLogs);
-        ClearLogsCommand = new RelayCommand(ClearLogs);
+        CopyLogsCommand = new RelayCommand(CopyLogs, () => DiagnosticLines.Count > 0);
+        ExportLogsCommand = new RelayCommand(ExportLogs, () => DiagnosticLines.Count > 0);
+        ClearLogsCommand = new RelayCommand(ClearLogs, () => DiagnosticLines.Count > 0);
         ToggleConfigurationInfoVisibilityCommand = new RelayCommand(ToggleConfigurationInfoVisibility);
         ShowWindowCommand = new RelayCommand(ShowWindow);
         ExitApplicationCommand = new RelayCommand(ExitApplication);
         InitializeExperience();
+        InitializeSettingsPage();
 
         // Wire process manager events
         _processManager.OutputReceived += OnProcessOutput;
@@ -644,7 +655,10 @@ public partial class MainViewModel : ViewModelBase
 
         // Setup refresh timer
         _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
-        _refreshTimer.Tick += async (s, e) => await RefreshAsync();
+        _refreshTimer.Tick += async (_, _) =>
+        {
+            if (!_waitingForStartup && _currentStatus != LauncherStatus.Stopping) await RefreshAsync();
+        };
         _importNoticeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
         _importNoticeTimer.Tick += (_, _) => HideImportNotice();
 
@@ -679,7 +693,8 @@ public partial class MainViewModel : ViewModelBase
             _updateRecoveryBlocked = true;
             OnPropertyChanged(nameof(CanEditSettings));
             AddDiagnosticLine($"[launcher] 更新恢复未完成：{ex.Message}");
-            MessageBox.Show("更新恢复未完成，已保留备份。请查看诊断。", "更新恢复", MessageBoxButton.OK, MessageBoxImage.Warning);
+            var directory = _settings.ExecutablePath + ".update";
+            Application.Current?.Dispatcher.InvokeAsync(() => ShowUpdateFailure(ex.Message, directory), DispatcherPriority.Loaded);
         }
         if (_settings.LaunchLauncherOnWindowsStartup)
         {
@@ -691,11 +706,13 @@ public partial class MainViewModel : ViewModelBase
 
         if (!_updateRecoveryBlocked && (resumeRecoveredService || _settings.AutoStartService) && _currentStatus == LauncherStatus.Stopped)
         {
+            var autoStartTarget = (_executablePath, _configPath);
             if (_settings.AutoStartDelaySeconds > 0)
             {
                 await Task.Delay(TimeSpan.FromSeconds(_settings.AutoStartDelaySeconds));
             }
-            await StartServiceAsync();
+            if (CanStart() && autoStartTarget == (_executablePath, _configPath) && (resumeRecoveredService || _settings.AutoStartService))
+                await StartServiceAsync();
         }
 
         if (_settings.CheckForUpdatesOnStartup && LauncherSetupDecider.HasInstalledExecutable(_settings))
@@ -706,20 +723,25 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task RunFirstTimeSetupAsync()
     {
-        // Check for latest version
-        UpdateStatusText = "正在获取最新版本信息...";
+        UpdateProgress = 0;
+        IsUpdateInProgress = true;
+        UpdateStatusText = "正在获取最新版本信息…";
         AddDiagnosticLine("[launcher] 首次安装：正在获取最新版本信息...");
 
-        var updateCheck = await _updateService.CheckForUpdateAsync(_settings.CpaGitHubRepo, currentVersion: null);
-        if (updateCheck.Status != CpaUpdateCheckStatus.UpdateAvailable || updateCheck.UpdateInfo is null)
+        CpaUpdateCheckResult updateCheck;
+        while (true)
         {
-            UpdateStatusText = "";
+            updateCheck = await _updateService.CheckForUpdateAsync(_settings.CpaGitHubRepo, currentVersion: null);
+            if (updateCheck.Status == CpaUpdateCheckStatus.UpdateAvailable && updateCheck.UpdateInfo is not null) break;
             AddDiagnosticLine($"[launcher] {updateCheck.FailureReason ?? "无法获取 CPA 版本信息，请稍后手动配置。"}");
-            MessageBox.Show(
-                updateCheck.FailureReason ?? "无法获取 CPA 版本信息，请检查网络后重试，或手动下载配置。",
-                "获取版本失败",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            var answer = MessageBox.Show(
+                "请检查网络连接后重试。如果电脑上已经安装了 CPA，可以直接选择已有程序和配置。",
+                "暂时无法获取 CPA 版本", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                "重试", "选择已有安装", focusCancel: false);
+            if (answer == MessageBoxResult.Yes) continue;
+            UpdateStatusText = "";
+            IsUpdateInProgress = false;
+            if (EditInstallationCommand.CanExecute(null)) EditInstallationCommand.Execute(null);
             return;
         }
 
@@ -732,16 +754,16 @@ public partial class MainViewModel : ViewModelBase
         AddDiagnosticLine($"[launcher] 发现最新版本 {info.TagName}（{info.AssetSize / 1024.0 / 1024.0:F1} MB），开始下载...");
 
         // Download with progress
-        IsUpdateInProgress = true;
-        OnPropertyChanged(nameof(UpdateProgressVisibility));
-        UpdateProgress = 0;
         UpdateStatusText = "正在下载 CPA...";
 
         var progress = new Progress<(long downloaded, long total)>(p =>
         {
+            if (!IsUpdateInProgress) return;
             if (p.total > 0)
                 UpdateProgress = (int)(p.downloaded * 100 / p.total);
-            UpdateStatusText = $"正在下载 CPA... {p.downloaded / 1024.0 / 1024.0:F1} / {p.total / 1024.0 / 1024.0:F1} MB";
+            UpdateStatusText = p.total > 0
+                ? $"正在下载 CPA · {p.downloaded / 1024.0 / 1024.0:F1} / {p.total / 1024.0 / 1024.0:F1} MB"
+                : $"正在下载 CPA · {p.downloaded / 1024.0 / 1024.0:F1} MB";
         });
 
         var result = await _updateService.InstallLatestAsync(cpaDir, info, progress);
@@ -774,6 +796,11 @@ public partial class MainViewModel : ViewModelBase
             AddDiagnosticLine("[launcher] 已保留现有 config.yaml。");
             return;
         }
+        ConfigureNewInstallation(cpaDir);
+    }
+
+    private void ConfigureNewInstallation(string cpaDir)
+    {
         var wizard = new Views.SetupWizardWindow
         {
             Owner = Application.Current.MainWindow
@@ -782,6 +809,12 @@ public partial class MainViewModel : ViewModelBase
         if (wizard.ShowDialog() == true)
         {
             var configFilePath = Path.Combine(cpaDir, "config.yaml");
+            if (File.Exists(configFilePath))
+            {
+                ConfigPath = configFilePath;
+                AddDiagnosticLine("[launcher] 已选用刚创建的 config.yaml，未覆盖文件。");
+                return;
+            }
             var effectiveSecretKey = Services.CpaConfigGenerator.WriteDefaultConfig(
                 configFilePath,
                 wizard.Host,
@@ -794,20 +827,18 @@ public partial class MainViewModel : ViewModelBase
 
             if (string.IsNullOrWhiteSpace(wizard.SecretKey))
             {
-                AddDiagnosticLine("[launcher] 已自动生成管理密钥，并保存到启动器。");
-                TryCopyManagementSecretKeyToClipboard(
-                    effectiveSecretKey,
-                    "管理密钥已生成并复制，可在首页再次复制。");
+                AddDiagnosticLine("[launcher] 已生成管理密钥，可在概览中复制。");
             }
             else
             {
-                AddDiagnosticLine("[launcher] 已保存当前管理密钥，可在启动器首页再次复制。");
+                AddDiagnosticLine("[launcher] 已保存管理密钥，可在概览中复制。");
             }
+            ShowNotice("已保存配置。可在概览中复制管理密钥。");
         }
         else
         {
-            AddDiagnosticLine("[launcher] 用户跳过了配置向导，请手动配置 config.yaml。");
-            MessageBox.Show("请创建 config.yaml，并在设置中选择该文件。", "配置 CPA", MessageBoxButton.OK, MessageBoxImage.Information);
+            AddDiagnosticLine("[launcher] 已暂停配置，可在概览中继续。");
+            ShowNotice("稍后可在概览中继续配置");
         }
     }
 
@@ -860,6 +891,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void UpdateStoredManagementSecretKey(string? secretKey)
     {
+        _settings.ManagementKeyConfigPath = _configPath;
         _settings.ManagementSecretKey = string.IsNullOrWhiteSpace(secretKey) ? null : secretKey.Trim();
         SaveSettings();
         NotifyManagementSecretKeyChanged();
@@ -870,6 +902,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ManagementSecretKeyDisplay));
         OnPropertyChanged(nameof(ManagementSecretKeyToolTip));
         OnPropertyChanged(nameof(EndpointDisplay));
+        OnPropertyChanged(nameof(SetupPath));
         OnPropertyChanged(nameof(ListenerDisplay));
         OnPropertyChanged(nameof(HasManagementSecretKey));
         CommandManager.InvalidateRequerySuggested();
@@ -878,6 +911,7 @@ public partial class MainViewModel : ViewModelBase
     private void NotifyConfigurationInfoChanged()
     {
         OnPropertyChanged(nameof(EndpointDisplay));
+        OnPropertyChanged(nameof(SetupPath));
         OnPropertyChanged(nameof(ListenerDisplay));
         OnPropertyChanged(nameof(ConfigurationInfoVisibilityGlyph));
         OnPropertyChanged(nameof(ConfigurationInfoVisibilityToolTip));
@@ -918,11 +952,10 @@ public partial class MainViewModel : ViewModelBase
         {
             InspectConfiguration(forceConfiguration);
             RefreshCredentialSummary(forceConfiguration);
-            UpdateProcessInfo();
-            var serviceReachable = await ProbeServiceAsync();
-            _serviceReachable = serviceReachable;
-            UpdateStatusDisplay(serviceReachable);
-            LastCheckedText = $"更新于 {DateTime.Now:HH:mm:ss}";
+            var revision = _serviceRevision;
+            var result = await ProbeServiceAsync();
+            if (revision == _serviceRevision && !_forceConfigurationRefreshPending)
+                ApplyProbe(result);
         }
         catch (Exception ex)
         {
@@ -946,6 +979,7 @@ public partial class MainViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(_settings.ExecutablePath) || string.IsNullOrWhiteSpace(_settings.ConfigPath))
         {
             ClearDerivedConfigurationState();
+            _lastConfigurationError = null;
             return;
         }
 
@@ -973,29 +1007,27 @@ public partial class MainViewModel : ViewModelBase
         ManagedProcessId = _processManager.ManagedProcessId?.ToString() ?? "无";
     }
 
-    private async Task<bool> ProbeServiceAsync(CancellationToken cancellationToken = default)
-    {
-        if (_runtimeInfo == null) return false;
+    private Task<ServiceProbe> ProbeServiceAsync(CancellationToken cancellationToken = default) =>
+        ServiceProbe.CheckAsync(_httpClient, _runtimeInfo?.ServiceProbeUrl, cancellationToken);
 
-        try
-        {
-            using var response = await _httpClient.GetAsync(_runtimeInfo.ServiceProbeUrl,
-                HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            return response.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
+    private void ApplyProbe(ServiceProbe result)
+    {
+        _probeResult = result;
+        UpdateProcessInfo();
+        UpdateStatusDisplay(result.Ready);
+        LastCheckedText = $"检查于 {DateTime.Now:HH:mm:ss}";
     }
+
+    private bool CanOpenManagementPage() =>
+        _serviceReachable && _runtimeInfo is { ControlPanelDisabled: false } && !string.IsNullOrEmpty(_managementUrl);
 
     private void UpdateStatusDisplay(bool serviceReachable)
     {
         if (_runtimeInfo == null)
         {
             _currentStatus = LauncherStatus.Unconfigured;
-            _statusPalette = StatusPalette.Neutral;
-            StatusText = "未配置";
+            _statusPalette = NeedsRepair ? StatusPalette.Failed : StatusPalette.Neutral;
+            StatusText = NeedsRepair ? "配置待检查" : "未配置";
             StatusDetail = GetUnconfiguredStatusDetail();
             ApplyStatusPalette();
             StatusGlyph = "\uE783";
@@ -1004,13 +1036,17 @@ public partial class MainViewModel : ViewModelBase
         }
 
         var isManaged = _processManager.IsManagedProcessRunning;
+        if (!isManaged) _startupTimedOut = false;
+        else if (!serviceReachable && _currentStatus == LauncherStatus.Running) _startupTimedOut = true;
 
         if (isManaged && serviceReachable)
         {
             _currentStatus = LauncherStatus.Running;
             _statusPalette = StatusPalette.Running;
             StatusText = "运行中";
-            StatusDetail = $"启动器管理 · PID {ManagedProcessId}";
+            StatusDetail = _runtimeInfo.ControlPanelDisabled
+                ? "管理页已在配置中关闭"
+                : $"由 CPA Dock 管理 · PID {ManagedProcessId}";
             _startupTimedOut = false;
             ApplyStatusPalette();
             StatusGlyph = "\uE73E";
@@ -1022,8 +1058,8 @@ public partial class MainViewModel : ViewModelBase
             _statusPalette = StatusPalette.Starting;
             StatusText = _startupTimedOut ? "服务未就绪" : "启动中";
             StatusDetail = _startupTimedOut
-                ? "HTTP 未响应，请查看诊断"
-                : "等待服务响应";
+                ? "HTTP 检查未通过，请查看诊断"
+                : "正在等待 HTTP 响应";
             ApplyStatusPalette();
             StatusGlyph = "\uE895";
             FooterStatusText = _startupTimedOut ? "HTTP 检查未通过" : "服务正在启动";
@@ -1033,10 +1069,19 @@ public partial class MainViewModel : ViewModelBase
             _currentStatus = LauncherStatus.Running;
             _statusPalette = StatusPalette.External;
             StatusText = "外部运行";
-            StatusDetail = "请在原程序中管理";
+            StatusDetail = _runtimeInfo.ControlPanelDisabled ? "管理页已关闭，请在原程序中管理" : "地址已有响应，请在原程序中管理";
             ApplyStatusPalette();
             StatusGlyph = "\uE8A7";
             FooterStatusText = "检测到外部 CPA 实例";
+        }
+        else if (_probeResult.HasResponse)
+        {
+            _currentStatus = LauncherStatus.AddressInUse;
+            _statusPalette = StatusPalette.Failed;
+            StatusText = "地址已有响应";
+            StatusDetail = $"HTTP {_probeResult.StatusCode} · 请核对端口和服务，避免重复启动";
+            FooterStatusText = StatusDetail;
+            ApplyStatusPalette();
         }
         else
         {
@@ -1044,7 +1089,7 @@ public partial class MainViewModel : ViewModelBase
             _currentStatus = failed ? LauncherStatus.StartFailed : LauncherStatus.Stopped;
             _statusPalette = failed ? StatusPalette.Failed : StatusPalette.Stopped;
             StatusText = failed ? "启动失败" : "已停止";
-            if (!failed) StatusDetail = "等待启动";
+            if (!failed) StatusDetail = "点击“启动 CPA”开始运行";
             ApplyStatusPalette();
             StatusGlyph = "\uE71A";
             FooterStatusText = failed ? "启动失败，请查看诊断" : "服务已停止";
@@ -1059,12 +1104,12 @@ public partial class MainViewModel : ViewModelBase
             (StatusPalette.Neutral, true) => ("#243247", "#AEBED1"),
             (StatusPalette.Stopped, false) => ("#EEEEEE", "#424242"),
             (StatusPalette.Stopped, true) => ("#263448", "#AEBED1"),
-            (StatusPalette.Running, false) => ("#D1F1E0", "#0F552B"),
+            (StatusPalette.Running, false) => ("#D1F1E0", "#079748"),
             (StatusPalette.Running, true) => ("#173827", "#4FCB86"),
             (StatusPalette.Starting, false) => ("#FFF2CC", "#784F00"),
             (StatusPalette.Starting, true) => ("#3A2E17", "#E5AE4F"),
-            (StatusPalette.External, false) => ("#DEECFF", "#004AAD"),
-            (StatusPalette.External, true) => ("#19324F", "#64A8FF"),
+            (StatusPalette.External, false) => ("#FFF2CC", "#96500A"),
+            (StatusPalette.External, true) => ("#3A2E17", "#F1B65D"),
             (StatusPalette.Failed, false) => ("#FFE2E2", "#A30000"),
             (StatusPalette.Failed, true) => ("#3F2024", "#FF7A7A"),
             _ => ("#E8ECF1", "#201F1E"),
@@ -1077,10 +1122,13 @@ public partial class MainViewModel : ViewModelBase
     private static SolidColorBrush CreateBrush(string color)
         => new((Color)ColorConverter.ConvertFromString(color));
 
-    private bool CanStart() => !IsUpdateInProgress && !_updateRecoveryBlocked && _settingsStore.CanSave && !_processManager.IsManagedProcessRunning &&
+    private bool CanStart() => _runtimeInfo is not null && !_waitingForStartup && !IsUpdateInProgress
+        && !_updateRecoveryBlocked && _settingsStore.CanSave && !_processManager.IsManagedProcessRunning &&
+        string.Equals(_runtimeInfo.ExecutablePath, _executablePath, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(_runtimeInfo.ConfigPath, _configPath, StringComparison.OrdinalIgnoreCase) &&
         (_currentStatus == LauncherStatus.Stopped || _currentStatus == LauncherStatus.StartFailed);
     private bool CanStop() => !IsUpdateInProgress && _processManager.IsManagedProcessRunning &&
-        (_currentStatus == LauncherStatus.Running || _currentStatus == LauncherStatus.Starting);
+        _currentStatus != LauncherStatus.Stopping;
 
     private async Task StartServiceAsync()
     {
@@ -1090,6 +1138,9 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
+        if (!CanStart()) return;
+        _serviceRevision++;
+        _probeResult = ServiceProbe.Pending;
         _startupTimedOut = false;
         _currentStatus = LauncherStatus.Starting;
         _statusPalette = StatusPalette.Starting;
@@ -1103,6 +1154,7 @@ public partial class MainViewModel : ViewModelBase
 
         if (!result.Success)
         {
+            _startupProcessExited = false;
             _currentStatus = LauncherStatus.StartFailed;
             _statusPalette = StatusPalette.Failed;
             StatusText = "启动失败";
@@ -1116,10 +1168,9 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        AddDiagnosticLine($"[launcher] {result.Message}");
         var ready = await WaitForServiceReadyAsync();
 
-        if (ready && _settings.OpenManagementPageAfterStart && !string.IsNullOrEmpty(_managementUrl))
+        if (ready && _settings.OpenManagementPageAfterStart && CanOpenManagementPage())
         {
             OpenManagementPage();
         }
@@ -1127,30 +1178,57 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task<bool> WaitForServiceReadyAsync()
     {
+        var revision = ++_serviceRevision;
+        _waitingForStartup = true;
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        while (!deadline.IsCancellationRequested)
+        try
         {
-            if (!_processManager.IsManagedProcessRunning)
+            while (!deadline.IsCancellationRequested && revision == _serviceRevision)
             {
-                if (_currentStatus is LauncherStatus.Stopping or LauncherStatus.Stopped)
+                var probe = _processManager.IsManagedProcessRunning
+                    ? await ProbeServiceAsync(deadline.Token) : ServiceProbe.Pending;
+                if (revision != _serviceRevision) return false;
+                if (!_processManager.IsManagedProcessRunning)
+                {
+                    _currentStatus = LauncherStatus.StartFailed;
+                    _startupProcessExited = true;
+                    StatusDetail = "进程已退出，请查看诊断";
+                    AddDiagnosticLine("[launcher] 启动失败，CPA 在就绪前退出。");
+                    ApplyProbe(ServiceProbe.Pending);
                     return false;
-                _currentStatus = LauncherStatus.StartFailed;
-                StatusDetail = "进程已退出，请查看诊断";
-                await RefreshAsync();
-                return false;
+                }
+                if (deadline.IsCancellationRequested) break;
+                ApplyProbe(probe);
+                if (probe.Ready) return true;
+                NotifyExperienceState();
+                try { await Task.Delay(500, deadline.Token); }
+                catch (OperationCanceledException) { break; }
             }
-            if (await ProbeServiceAsync(deadline.Token))
-            {
-                await RefreshAsync();
-                return true;
-            }
-            try { await Task.Delay(500, deadline.Token); }
-            catch (OperationCanceledException) { break; }
+            if (revision != _serviceRevision) return false;
+            _startupTimedOut = true;
+            AddDiagnosticLine("[launcher] 等待服务就绪超时（15 秒），请检查配置和诊断日志。");
+            ApplyProbe(new ServiceProbe(false, "就绪检查超时"));
+            return false;
         }
-        _startupTimedOut = true;
-        AddDiagnosticLine("[launcher] 等待服务就绪超时（15 秒），请检查配置和诊断日志。");
-        await RefreshAsync();
-        return false;
+        finally
+        {
+            if (revision == _serviceRevision) _waitingForStartup = false;
+            NotifyExperienceState();
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private async Task ConfirmStopServiceAsync()
+    {
+        if (!CanStop() || Application.Current?.MainWindow is null) return;
+        var pid = _processManager.ManagedProcessId;
+        var answer = MessageBox.Show(
+            "当前请求会中断。CPA Dock 将保持打开，你可以随时在概览中重新启动服务。",
+            "停止 CPA 服务？", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            "停止服务", "取消", destructive: true);
+        if (answer != MessageBoxResult.Yes || !CanStop() || _processManager.ManagedProcessId != pid) return;
+        await StopServiceAsync();
+        if (_processManager.IsManagedProcessRunning) ShowNotice("服务未停止，请查看诊断");
     }
 
     private async Task StopServiceAsync()
@@ -1161,18 +1239,20 @@ public partial class MainViewModel : ViewModelBase
         StatusText = "停止中";
         StatusDetail = "正在停止";
         FooterStatusText = "正在停止 CPA";
-        _serviceReachable = false;
+        _serviceRevision++;
+        _waitingForStartup = false;
+        _probeResult = ServiceProbe.Pending;
         ApplyStatusPalette();
         NotifyExperienceState();
 
         var result = await _processManager.StopAsync();
         AddDiagnosticLine($"[launcher] {result.Message}");
-        await RefreshAsync();
+        await RefreshAsync(forceConfiguration: true);
     }
 
     private void OpenManagementPage()
     {
-        if (string.IsNullOrEmpty(_managementUrl)) return;
+        if (!CanOpenManagementPage()) return;
         try
         {
             Process.Start(new ProcessStartInfo(_managementUrl) { UseShellExecute = true });
@@ -1222,7 +1302,7 @@ public partial class MainViewModel : ViewModelBase
 
     private bool CanRunUpdateCommand()
     {
-        return !_isUpdateInProgress && !_isLauncherUpdateInProgress && !_updateRecoveryBlocked && _settingsStore.CanSave;
+        return !_waitingForStartup && _currentStatus != LauncherStatus.Stopping && !_isUpdateInProgress && !_isLauncherUpdateInProgress && !_updateRecoveryBlocked && _settingsStore.CanSave;
     }
 
     private async Task CheckAllUpdatesAsync()
@@ -1289,12 +1369,11 @@ public partial class MainViewModel : ViewModelBase
     private async Task PromptAndPerformLauncherHotUpdateAsync(CpaUpdateInfo info)
     {
         var answer = MessageBox.Show(
-            $"更新到 {info.TagName}。启动器会重启，CPA 继续运行。",
-            "更新 CPA Dock",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question, yesText: "更新并重启", noText: "稍后");
+            "安装完成后，CPA Dock 会重新打开。正在运行的 CPA 服务会继续处理请求。",
+            "更新并重启 CPA Dock？", MessageBoxButton.YesNo, MessageBoxImage.Question, "更新并重启", "稍后",
+            details: [("启动器版本", $"{LauncherCurrentVersionDisplay}  →  {info.TagName}")], focusCancel: false);
 
-        if (answer == MessageBoxResult.Yes)
+        if (answer == MessageBoxResult.Yes && CanRunUpdateCommand())
         {
             await PerformLauncherHotUpdateAsync(info);
         }
@@ -1328,7 +1407,7 @@ public partial class MainViewModel : ViewModelBase
             IsLauncherUpdateInProgress = false;
             LauncherUpdateStatusText = "更新失败";
             AddDiagnosticLine($"[launcher] {preparation.Message}");
-            MessageBox.Show(preparation.Message, "启动器热更新失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowUpdateFailure(preparation.Message);
             return;
         }
 
@@ -1341,7 +1420,7 @@ public partial class MainViewModel : ViewModelBase
             IsLauncherUpdateInProgress = false;
             LauncherUpdateStatusText = "更新失败";
             AddDiagnosticLine($"[launcher] {startResult.Message}");
-            MessageBox.Show(startResult.Message, "启动器热更新失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowUpdateFailure(startResult.Message);
             return;
         }
 
@@ -1396,20 +1475,7 @@ public partial class MainViewModel : ViewModelBase
         UpdateStatusText = $"发现新版本：{info.TagName}";
         AddDiagnosticLine($"[launcher] 发现 CPA 新版本：{info.TagName}（{info.AssetSize / 1024.0 / 1024.0:F1} MB）");
 
-        var answer = MessageBox.Show(
-            $"更新 CPA 到 {info.TagName}（{info.AssetSize / 1024.0 / 1024.0:F1} MB）。",
-            "更新 CPA",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question, yesText: "更新", noText: "稍后");
-
-        if (answer == MessageBoxResult.Yes)
-        {
-            await PerformUpdateAsync(info);
-        }
-        else
-        {
-            UpdateStatusText = "";
-        }
+        await PromptAndPerformUpdateAsync(info);
     }
 
     private async Task CheckForUpdateAsync()
@@ -1455,20 +1521,7 @@ public partial class MainViewModel : ViewModelBase
         UpdateStatusText = $"发现新版本：{info.TagName}";
         AddDiagnosticLine($"[launcher] 发现 CPA 新版本：{info.TagName}（{info.AssetSize / 1024.0 / 1024.0:F1} MB）");
 
-        var answer = MessageBox.Show(
-            $"更新 CPA 到 {info.TagName}（{info.AssetSize / 1024.0 / 1024.0:F1} MB）。",
-            "更新 CPA",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question, yesText: "更新", noText: "稍后");
-
-        if (answer == MessageBoxResult.Yes)
-        {
-            await PerformUpdateAsync(info);
-        }
-        else
-        {
-            UpdateStatusText = "";
-        }
+        await PromptAndPerformUpdateAsync(info);
     }
 
     private void SaveCpaVersion(string? version)
@@ -1478,19 +1531,77 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(CurrentCpaVersionDisplay));
     }
 
+    private async Task PromptAndPerformUpdateAsync(CpaUpdateInfo info)
+    {
+        if (!CanRunUpdateCommand() || Application.Current?.MainWindow is not { IsVisible: true }) return;
+        var running = _processManager.IsManagedProcessRunning;
+        if (!running && _probeResult.HasResponse)
+        {
+            ShowNotice("服务地址已有响应，请先停止未托管的服务");
+            return;
+        }
+        var answer = MessageBox.Show(running
+                ? "更新会重启 CPA，当前请求可能中断。建议等请求结束后再继续。新版启动检查未通过时，会尝试恢复旧版。"
+                : "CPA Dock 会短暂启动新版 CPA。确认服务可以响应后，会再次停止服务。",
+            running ? "更新 CLIProxyAPI？" : "更新已停止的 CPA 服务？",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, running ? "更新并重启服务" : "更新并检查", "稍后",
+            details: [("服务版本", $"{CurrentCpaVersionDisplay}  →  {info.TagName}")]);
+        if (answer != MessageBoxResult.Yes) return;
+        if (running != _processManager.IsManagedProcessRunning)
+        {
+            ShowNotice("服务状态已变化，请重新检查更新");
+            return;
+        }
+        await PerformUpdateAsync(info);
+    }
+
+    private void ShowUpdateFailure(string reason, string? recoveryDirectory = null)
+    {
+        var mismatch = reason.Contains("SHA256 校验失败", StringComparison.OrdinalIgnoreCase);
+        var recovering = !string.IsNullOrWhiteSpace(recoveryDirectory);
+        var title = recovering ? "旧版尚未恢复" : mismatch ? "更新包校验失败" : "更新未完成";
+        var message = recovering
+            ? "请保留下方目录和诊断日志，先核对程序文件及运行中的进程。恢复完成前，请勿再次更新。"
+            : mismatch ? "下载文件的 SHA-256 与发布值不一致。更新已停止，当前版本未更改。请重新下载后再试。"
+            : DiagnosticLogRedactor.Redact(reason, _settings.ManagementSecretKey);
+        if (Application.Current?.MainWindow is not { IsVisible: true })
+        {
+            ShowNotice($"{title}，请查看诊断");
+            return;
+        }
+        var answer = MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            "查看诊断", recovering ? "关闭" : "返回设置",
+            details: recovering ? [("恢复目录", FormatConfigurationValue(recoveryDirectory!))] : null,
+            focusCancel: false, monospace: recovering);
+        if (answer == MessageBoxResult.Yes) SelectedPage = 1;
+        else if (!recovering) OpenSettingsPage(2);
+    }
+
     private async Task PerformUpdateAsync(CpaUpdateInfo info)
     {
         if (!CanRunUpdateCommand()) return;
-        if (!_processManager.IsManagedProcessRunning && await ProbeServiceAsync())
+        if (_runtimeInfo is null)
         {
-            MessageBox.Show("请先停止外部运行的 CPA，再重试更新。", "无法更新", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("请先在设置中选好程序和配置文件，更新后需要启动 CPA 进行检查。", "无法更新", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        IsUpdateInProgress = true;
-        OnPropertyChanged(nameof(UpdateProgressVisibility));
+        var installation = _runtimeInfo;
+        if (!_processManager.IsManagedProcessRunning && (await ProbeServiceAsync()).HasResponse)
+        {
+            MessageBox.Show("服务地址已有响应，请先确认并停止占用该地址的服务。", "无法更新", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (!CanRunUpdateCommand() || _runtimeInfo is null || installation.ServiceProbeUrl != _runtimeInfo.ServiceProbeUrl ||
+            !string.Equals(installation.ExecutablePath, _executablePath, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(installation.ConfigPath, _configPath, StringComparison.OrdinalIgnoreCase))
+        {
+            UpdateStatusText = "服务状态或配置已变化，请重新检查更新";
+            return;
+        }
         UpdateProgress = 0;
-        var target = _settings.ExecutablePath!;
-        var config = _settings.ConfigPath!;
+        IsUpdateInProgress = true;
+        var target = installation.ExecutablePath;
+        var config = installation.ConfigPath;
         var wasRunning = _processManager.IsManagedProcessRunning;
         CpaUpdateTransaction? transaction = null;
         var downloading = true;
@@ -1519,6 +1630,7 @@ public partial class MainViewModel : ViewModelBase
                 {
                     _startupTimedOut = false;
                     _currentStatus = LauncherStatus.Starting;
+                    _probeResult = ServiceProbe.Pending;
                     var started = await _processManager.StartAsync(target, config);
                     if (!started.Success) throw new IOException(started.Message);
                     if (isNewVersion)
@@ -1534,8 +1646,11 @@ public partial class MainViewModel : ViewModelBase
             AddDiagnosticLine($"[launcher] {ex.Message}");
             // A remaining journal must be recovered before another start or update.
             if (transaction is not null && Directory.Exists(transaction.DirectoryPath))
+            {
                 _updateRecoveryBlocked = true;
-            MessageBox.Show("更新未完成。详情见诊断。", "更新失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                OnPropertyChanged(nameof(CanEditSettings));
+            }
+            ShowUpdateFailure(ex.Message, _updateRecoveryBlocked ? transaction?.DirectoryPath : null);
         }
         finally
         {
@@ -1681,6 +1796,8 @@ public partial class MainViewModel : ViewModelBase
 
     // --- File browsing ---
 
+    private bool CanSwitchInstallation() => CanEditSettings && !_processManager.IsManagedProcessRunning && !_waitingForStartup;
+
     private Task BrowseExecutable()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
@@ -1691,8 +1808,8 @@ public partial class MainViewModel : ViewModelBase
 
         if (dialog.ShowDialog(Application.Current.MainWindow) == true)
         {
-            ExecutablePath = dialog.FileName;
-            _ = RefreshAsync();
+            if (!CanSwitchInstallation()) return Task.CompletedTask;
+            DraftExecutablePath = dialog.FileName;
         }
 
         return Task.CompletedTask;
@@ -1708,8 +1825,8 @@ public partial class MainViewModel : ViewModelBase
 
         if (dialog.ShowDialog(Application.Current.MainWindow) == true)
         {
-            ConfigPath = dialog.FileName;
-            _ = RefreshAsync();
+            if (!CanSwitchInstallation()) return Task.CompletedTask;
+            DraftConfigPath = dialog.FileName;
         }
 
         return Task.CompletedTask;
@@ -1751,28 +1868,29 @@ public partial class MainViewModel : ViewModelBase
 
     private Task CopyLogs()
     {
-        try
-        {
-            var logs = string.Join(Environment.NewLine, DiagnosticLines);
-            Clipboard.SetText(logs);
-            MessageBox.Show("全部日志已复制", "复制日志", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"复制失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        CopyText(string.Join(Environment.NewLine, PrepareLogsForSharing(DiagnosticLines)),
+            $"已复制全部 {DiagnosticLines.Count} 行。分享前请复核内容。");
         return Task.CompletedTask;
     }
 
     private Task CopyManagementSecretKey()
     {
-        if (string.IsNullOrWhiteSpace(_settings.ManagementSecretKey))
+        while (HasManagementSecretKey)
         {
-            MessageBox.Show("未保存管理密钥。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-            return Task.CompletedTask;
+            try
+            {
+                Clipboard.SetText(_settings.ManagementSecretKey!);
+                ShowNotice("已复制管理密钥，请勿分享。");
+                break;
+            }
+            catch (Exception)
+            {
+                if (Application.Current?.MainWindow is null || MessageBox.Show(
+                    "暂时无法写入剪贴板。请稍后重试，或检查其他程序是否正在使用剪贴板。",
+                    "未能复制管理密钥", MessageBoxButton.YesNo, MessageBoxImage.Warning, "重新复制", "取消",
+                    focusCancel: false) != MessageBoxResult.Yes) break;
+            }
         }
-
-        TryCopyManagementSecretKeyToClipboard(_settings.ManagementSecretKey, "管理密钥已复制");
         return Task.CompletedTask;
     }
 
@@ -1781,19 +1899,20 @@ public partial class MainViewModel : ViewModelBase
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Filter = "文本文件 (*.txt)|*.txt|所有文件 (*.*)|*.*",
-            FileName = $"cpa-launcher-log-{DateTime.Now:yyyyMMdd-HHmmss}.txt"
+            FileName = $"cpa-dock-log-{DateTime.Now:yyyyMMdd-HHmmss}.txt"
         };
 
         if (dialog.ShowDialog(Application.Current.MainWindow) == true)
         {
             try
             {
-                File.WriteAllLines(dialog.FileName, DiagnosticLines);
-                MessageBox.Show("日志已导出", "导出日志", MessageBoxButton.OK, MessageBoxImage.Information);
+                File.WriteAllLines(dialog.FileName, PrepareLogsForSharing(DiagnosticLines));
+                ShowNotice($"已导出全部 {DiagnosticLines.Count} 行。分享前请复核内容。");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"导出失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AddDiagnosticLine($"[launcher] 导出日志失败：{ex.Message}");
+                ShowNotice("导出失败，请检查文件权限或更换保存位置");
             }
         }
 
@@ -1802,6 +1921,12 @@ public partial class MainViewModel : ViewModelBase
 
     private Task ClearLogs()
     {
+        if (DiagnosticLines.Count == 0 || Application.Current?.MainWindow is null) return Task.CompletedTask;
+        var answer = MessageBox.Show(
+            "这会清空启动器中保留的全部日志，包括筛选后看不到的行。磁盘上的日志文件会保留。",
+            $"清空这 {DiagnosticLines.Count} 行日志？", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            "清空全部日志", "取消", destructive: true);
+        if (answer != MessageBoxResult.Yes) return Task.CompletedTask;
         _pendingOutput.Clear();
         DiagnosticLines.Clear();
         LatestActivityText = "无";
@@ -1843,25 +1968,36 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task ImportDroppedTokensCoreAsync(IReadOnlyList<string> filePaths)
     {
-        if (IsUpdateInProgress || _updateRecoveryBlocked) return;
+        if (IsUpdateInProgress || IsLauncherUpdateInProgress || _updateRecoveryBlocked) return;
         ClearTokenDropPreview();
         var evaluation = _tokenDropEvaluator.Evaluate(_authDirectory, filePaths);
         if (evaluation.IsValid)
         {
-            var overwritten = filePaths.Where(path =>
-                !string.Equals(Path.GetFullPath(path), Path.GetFullPath(Path.Combine(_authDirectory, Path.GetFileName(path))), StringComparison.OrdinalIgnoreCase)
-                && File.Exists(Path.Combine(_authDirectory, Path.GetFileName(path)))).Select(Path.GetFileName).ToArray();
+            var directory = _authDirectory;
+            var candidates = filePaths
+                .Where(path => !string.Equals(Path.GetFullPath(path),
+                    Path.GetFullPath(Path.Combine(directory, Path.GetFileName(path))), StringComparison.OrdinalIgnoreCase))
+                .Select(path => Path.GetFileName(path)!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            string[] FindConflicts() => candidates.Where(name => File.Exists(Path.Combine(directory, name))).ToArray();
+            var overwritten = FindConflicts();
             var restarting = IsManagedServiceRunningForActivation();
-            if (restarting || overwritten.Length > 0)
+            if (candidates.Length > 0 && (restarting || overwritten.Length > 0))
             {
-                var message = $"导入 {filePaths.Count} 个凭证文件。";
-                if (overwritten.Length > 0) message += $"\n将覆盖同名文件：{string.Join("、", overwritten.Take(5))}。";
-                if (restarting) message += "\n导入后会重启 CPA，当前请求可能中断。";
-                var answer = MessageBox.Show(message, "导入凭证", MessageBoxButton.YesNo,
-                    MessageBoxImage.Question, restarting ? "导入并重启" : "覆盖并导入", "取消");
-                if (answer != MessageBoxResult.Yes) return;
+                var pid = _processManager.ManagedProcessId;
+                if (Application.Current?.MainWindow is null ||
+                    !ConfirmTokenImport(directory, candidates.Length, overwritten, restarting)) return;
+                // The modal runs a nested dispatcher. A refresh can change the service or target in the meantime.
+                if (IsUpdateInProgress || IsLauncherUpdateInProgress || _updateRecoveryBlocked ||
+                    !string.Equals(directory, _authDirectory, StringComparison.OrdinalIgnoreCase) ||
+                    pid != _processManager.ManagedProcessId || restarting != IsManagedServiceRunningForActivation() ||
+                    !overwritten.SequenceEqual(FindConflicts(), StringComparer.OrdinalIgnoreCase))
+                {
+                    ShowNotice("服务状态或目标文件已变化，请重新导入");
+                    return;
+                }
             }
         }
+
         var result = _tokenImportService.ImportJsonFiles(_authDirectory, filePaths);
         RefreshCredentialSummary(force: true);
 
@@ -1886,15 +2022,50 @@ public partial class MainViewModel : ViewModelBase
             AddDiagnosticLine($"[token] 导入凭证失败：{error}");
         }
 
-        if (result.Status != TokenImportStatus.Rejected)
+        if (result.Status is TokenImportStatus.Failed or TokenImportStatus.Rejected)
         {
-            ShowImportNotice(BuildImportNoticeText(result));
-            await HandleTokenImportActivationAsync(result);
+            var reason = result.Errors.FirstOrDefault() ?? result.SummaryMessage;
+            if (Application.Current?.MainWindow is not { IsVisible: true } owner)
+            {
+                ShowImportNotice(reason);
+                return;
+            }
+            var title = filePaths.Count == 1 ? $"无法导入 {Path.GetFileName(filePaths[0])}" : "未能导入凭证";
+            if (reason.Contains("凭证内容必须是 JSON 对象", StringComparison.Ordinal))
+                reason = "请选择以对象开头的 JSON 文件，扩展名需为 .json。";
+            var answer = MessageBox.Show(DiagnosticLogRedactor.Redact(reason, _settings.ManagementSecretKey),
+                title, MessageBoxButton.YesNo, MessageBoxImage.Warning, "重新选择…", "取消", focusCancel: false);
+            // Let the original file-picker command finish before invoking it again.
+            if (answer == MessageBoxResult.Yes)
+                _ = owner.Dispatcher.InvokeAsync(() => ImportCredentialsCommand.Execute(null), DispatcherPriority.Background);
+            return;
         }
-        else if (result.Errors.Count > 0)
+
+        ShowImportNotice(BuildImportNoticeText(result));
+        await HandleTokenImportActivationAsync(result);
+        if (result.Status == TokenImportStatus.PartiallySucceeded && ImportNoticeText != ImportRestartFailedNotice)
+            ShowNotice($"已导入 {result.ImportedCount} 个，{result.FailedCount} 个失败。请查看诊断。");
+    }
+
+    private bool ConfirmTokenImport(string directory, int count, string[] overwritten, bool restarting)
+    {
+        var details = new List<(string Label, string Value)>
         {
-            ShowImportNotice(result.Errors[0]);
+            (restarting ? "导入到" : "目标目录", FormatConfigurationValue(directory))
+        };
+        var message = "";
+        if (overwritten.Length > 0)
+        {
+            message = $"将备份并覆盖 {overwritten.Length} 个同名文件。";
+            details.Add(("将覆盖", string.Join(Environment.NewLine, overwritten)));
+            details.Add(("备份为", string.Join(Environment.NewLine, overwritten.Select(name => name + ".bak"))));
         }
+        message += restarting ? "重启可能中断当前请求。" : IsExternallyRunningForActivation()
+            ? "请在原程序中重启 CPA 以加载新凭证。" : "新凭证在下次启动 CPA 时生效。";
+        var answer = MessageBox.Show(message, restarting ? $"导入 {count} 个凭证文件并重启 CPA？" : "覆盖同名凭证？",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, restarting ? "导入并重启" : "覆盖并导入", "取消",
+            details: details, monospace: true);
+        return answer == MessageBoxResult.Yes;
     }
 
     // --- Events ---
@@ -1906,11 +2077,18 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnProcessExited(object? sender, int exitCode)
     {
-        Application.Current.Dispatcher.InvokeAsync(async () => await RefreshAsync());
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (!_waitingForStartup && _currentStatus != LauncherStatus.Stopping && !_processManager.IsManagedProcessRunning)
+                await RefreshAsync(forceConfiguration: true);
+        });
     }
 
     private void AddDiagnosticLine(string line)
     {
+        line = DiagnosticLogRedactor.MaskManagementKey(line, _settings.ManagementSecretKey);
+        if (line.StartsWith("[launcher] ", StringComparison.Ordinal))
+            line = $"[{DateTime.Now:HH:mm:ss}] launcher | {line[11..]}";
         LatestActivityText = line;
         DiagnosticLines.Add(line);
         while (DiagnosticLines.Count > 400)
@@ -1926,6 +2104,8 @@ public partial class MainViewModel : ViewModelBase
         LogDirectory = "";
         AuthDirectory = "";
     }
+
+    private void ShowNotice(string text) => ShowImportNotice(text);
 
     private void ShowImportNotice(string text)
     {
@@ -1976,6 +2156,15 @@ public partial class MainViewModel : ViewModelBase
             {
                 AddDiagnosticLine("[launcher] 凭证导入后自动重启失败，请手动重启 CPA");
                 ShowImportNotice(ImportRestartFailedNotice);
+                if (Application.Current?.MainWindow is { IsVisible: true })
+                {
+                    var saved = result.FailedCount == 0 ? $"{result.ImportedCount} 个文件已保存，无需重新导入。"
+                        : $"已保存 {result.ImportedCount} 个文件，{result.FailedCount} 个导入失败。";
+                    var answer = MessageBox.Show(saved + "请先查看启动日志，排除错误后手动启动 CPA。",
+                        "凭证已导入，CPA 未能重启", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                        "查看诊断", "返回概览", focusCancel: false);
+                    SelectedPage = answer == MessageBoxResult.Yes ? 1 : 0;
+                }
             }
 
             return;
@@ -2059,18 +2248,24 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task ExitApplication()
     {
-        if (IsUpdateInProgress)
+        if (IsUpdateInProgress || IsLauncherUpdateInProgress)
         {
-            MessageBox.Show("更新进行中，请完成后再退出。", "CPA Dock", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("正在安装或更新程序。请保持 CPA Dock 打开，等待操作结束。",
+                "更新完成后才能退出", MessageBoxButton.OK, MessageBoxImage.Information, "返回更新页面");
+            await ShowWindow();
+            if (_runtimeInfo is null && !IsLauncherUpdateInProgress) SelectedPage = 0;
+            else OpenSettingsPage(2);
             return;
         }
         if (_processManager.IsManagedProcessRunning)
         {
+            var pid = _processManager.ManagedProcessId;
             var result = MessageBox.Show(
-                "CPA 正在运行。",
-                "退出启动器", MessageBoxButton.YesNoCancel, MessageBoxImage.Question,
-                "停止并退出", "保留服务并退出", "取消");
-            if (result == MessageBoxResult.Cancel) return;
+                "停止 CPA 会中断当前请求。如果保留运行，服务将脱离 CPA Dock 的管理，下次打开时可能显示「未托管」。",
+                "退出 CPA Dock 后，继续运行 CPA 吗？", MessageBoxButton.YesNoCancel, MessageBoxImage.Question,
+                "停止服务并退出", "保留服务并退出", "取消");
+            if (result == MessageBoxResult.Cancel || IsUpdateInProgress || IsLauncherUpdateInProgress) return;
+            if (_processManager.ManagedProcessId is { } currentPid && pid != currentPid) return;
             if (result == MessageBoxResult.Yes)
             {
                 var stop = await _processManager.StopAsync();
@@ -2081,6 +2276,7 @@ public partial class MainViewModel : ViewModelBase
                 }
             }
         }
+        _serviceRevision++;
         _refreshTimer.Stop();
         _importNoticeTimer.Stop();
         _processManager.Dispose();
@@ -2109,16 +2305,6 @@ public partial class MainViewModel : ViewModelBase
         mergedDicts.Add(new ResourceDictionary { Source = themeUri });
     }
 
-    private static string MaskManagementSecretKey(string secretKey)
-    {
-        if (secretKey.Length <= 8)
-        {
-            return secretKey;
-        }
-
-        return $"{secretKey[..4]}...{secretKey[^4..]}";
-    }
-
     private string FormatConfigurationValue(string value)
     {
         return _isConfigurationInfoHidden && !string.IsNullOrWhiteSpace(value)
@@ -2133,39 +2319,26 @@ public partial class MainViewModel : ViewModelBase
             : value;
     }
 
-    private static void TryCopyManagementSecretKeyToClipboard(string secretKey, string successMessage)
-    {
-        try
-        {
-            Clipboard.SetText(secretKey);
-            MessageBox.Show(successMessage, "管理密钥", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"复制管理密钥失败：{ex.Message}", "管理密钥", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
     private string GetUnconfiguredStatusDetail()
     {
         if (!LauncherSetupDecider.HasInstalledExecutable(_settings))
         {
             return string.IsNullOrWhiteSpace(_settings.ExecutablePath)
                 ? "请安装 CPA 或选择已有程序。"
-                : "未找到 CPA 程序，请重新安装或选择程序路径。";
+                : "找不到原来的 CPA 程序。如果移动过文件，请在设置中重新选择。";
         }
 
         if (string.IsNullOrWhiteSpace(_settings.ConfigPath))
         {
-            return "请在设置中选择 config.yaml。";
+            return "已找到 CPA 程序，请在设置中选择对应的 config.yaml。";
         }
 
         if (!File.Exists(_settings.ConfigPath))
         {
-            return "未找到 config.yaml，请重新生成或选择配置文件。";
+            return "找不到原来的配置文件，请在设置中重新选择。";
         }
 
-        return "请先配置 CPA 可执行文件和配置文件路径。";
+        return "配置检查未通过，请在诊断中查看原因。";
     }
 
     private enum StatusPalette

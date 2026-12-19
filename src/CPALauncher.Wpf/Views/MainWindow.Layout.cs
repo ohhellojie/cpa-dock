@@ -11,12 +11,6 @@ public partial class MainWindow
     private const double MaximumHeight = 720;
     private bool _fitPending;
 
-    private void OnRecentLogSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (DataContext is CPALauncher.ViewModels.MainViewModel vm)
-            vm.SetRecentLogCapacity((int)Math.Floor(Math.Max(0, e.NewSize.Height - 20) / 26));
-    }
-
     private void RequestWindowFit()
     {
         if (!IsLoaded || _fitPending) return;

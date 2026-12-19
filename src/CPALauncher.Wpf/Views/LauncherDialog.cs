@@ -14,15 +14,20 @@ public static class LauncherDialog
         MessageBoxImage icon,
         string? yesText = null,
         string? noText = null,
-        string? cancelText = null)
+        string? cancelText = null,
+        IReadOnlyList<(string Label, string Value)>? details = null,
+        bool destructive = false,
+        bool? focusCancel = null,
+        bool monospace = false)
     {
-        if (button == MessageBoxButton.OK)
+        if (button == MessageBoxButton.OK && yesText is null && details is not { Count: > 0 })
         {
             ShowNotification(messageBoxText, caption, icon);
             return MessageBoxResult.OK;
         }
 
-        var dialog = new LauncherDialogWindow(caption, messageBoxText, button, icon, yesText, noText, cancelText);
+        var dialog = new LauncherDialogWindow(caption, messageBoxText, button, icon, yesText, noText, cancelText,
+            details, destructive, focusCancel, monospace);
         var owner = Application.Current?.MainWindow;
         if (owner != null && owner.IsLoaded)
         {

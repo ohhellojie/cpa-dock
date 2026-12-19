@@ -39,8 +39,11 @@ public sealed class CpaConfigInspector
         var scalarValues = ParseScalarValues(File.ReadAllText(configFullPath));
 
         var bindHost = GetString(scalarValues, "host");
+        if (!string.IsNullOrWhiteSpace(bindHost) && !LauncherSetupDefaults.IsValidHost(bindHost))
+            throw new InvalidDataException("监听地址应为主机名或 IP，请单独填写端口。");
         var accessHost = NormalizeAccessHost(bindHost);
-        var port = GetInt(scalarValues, "port") ?? DefaultPort;
+        var port = GetInt(scalarValues, "port") ?? (scalarValues.ContainsKey("port") ? 0 : DefaultPort);
+        if (port is < 1 or > 65535) throw new InvalidDataException("监听端口应为 1 到 65535 的整数。");
         var useTls = GetBool(scalarValues, "tls.enable") ?? false;
         var authDirectory = ExpandHomeDirectory(GetString(scalarValues, "auth-dir"));
         var loggingToFile = GetBool(scalarValues, "logging-to-file") ?? false;
@@ -130,6 +133,7 @@ public sealed class CpaConfigInspector
             "0.0.0.0" => "127.0.0.1",
             "::" => "127.0.0.1",
             "[::]" => "127.0.0.1",
+            _ when value.Contains(':') && !value.StartsWith('[') => $"[{value}]",
             _ => value,
         };
     }
@@ -299,6 +303,11 @@ public sealed class CpaConfigInspector
     {
         if (value.Length >= 2)
         {
+            if (value[0] == '"' && value[^1] == '"')
+            {
+                try { return System.Text.Json.JsonSerializer.Deserialize<string>(value) ?? ""; }
+                catch (System.Text.Json.JsonException) { /* A YAML escape may not be a JSON escape. */ }
+            }
             var first = value[0];
             var last = value[^1];
             if ((first == '"' && last == '"') || (first == '\'' && last == '\''))

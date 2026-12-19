@@ -4,7 +4,8 @@ $assetDirectory = Join-Path (Split-Path -Parent $PSScriptRoot) 'src\CPALauncher.
 [xml]$svg = Get-Content -LiteralPath (Join-Path $assetDirectory 'logo.svg') -Raw
 $brush = [System.Windows.Media.BrushConverter]::new().ConvertFromString($svg.svg.rect.fill)
 $geometry = [System.Windows.Media.Geometry]::Parse($svg.svg.path.d)
-$pen = [System.Windows.Media.Pen]::new([System.Windows.Media.Brushes]::White, 4.5)
+$stroke = [System.Windows.Media.BrushConverter]::new().ConvertFromString($svg.svg.path.stroke)
+$pen = [System.Windows.Media.Pen]::new($stroke, [double]$svg.svg.path.'stroke-width')
 $pen.StartLineCap = $pen.EndLineCap = [System.Windows.Media.PenLineCap]::Round
 $pen.LineJoin = [System.Windows.Media.PenLineJoin]::Round
 $images = @()

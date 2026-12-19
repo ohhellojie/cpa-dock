@@ -1,4 +1,4 @@
-<hc:Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:hc="https://handyorg.github.io/handycontrol" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="CPALauncher.Views.MainWindow" Title="CPA Dock" Width="900" Height="560" MinWidth="860" MinHeight="560" WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize" UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI, Microsoft YaHei UI" FontWeight="Normal" TextOptions.TextFormattingMode="Display" FontSize="13" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" AllowDrop="True" DragEnter="OnDragEnter" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop" SizeToContent="Manual" MaxWidth="1100" MaxHeight="720">
+<hc:Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:local="clr-namespace:CPALauncher.Views" xmlns:hc="https://handyorg.github.io/handycontrol" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="CPALauncher.Views.MainWindow" Title="CPA Dock" Width="960" Height="640" MinWidth="860" MinHeight="560" WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize" UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI, Microsoft YaHei UI" FontWeight="Normal" TextOptions.TextFormattingMode="Display" FontSize="14" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" AllowDrop="True" DragEnter="OnDragEnter" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop" SizeToContent="Manual" MaxWidth="1100" MaxHeight="720">
   <shell:WindowChrome.WindowChrome>
     <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
   </shell:WindowChrome.WindowChrome>
@@ -8,22 +8,24 @@
         <ResourceDictionary Source="DockIcons.xaml"/>
         <ResourceDictionary Source="DockControls.xaml"/>
       </ResourceDictionary.MergedDictionaries>
-      <SolidColorBrush x:Key="SidebarBrush" Color="#FAFAFA"/>
+      <SolidColorBrush x:Key="ErrorBrush" Color="#BA2935"/>
+      <SolidColorBrush x:Key="SidebarBrush" Color="#F6F8FB"/>
       <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
-      <SolidColorBrush x:Key="InkBrush" Color="#23262C"/>
-      <SolidColorBrush x:Key="MutedBrush" Color="#777D86"/>
-      <SolidColorBrush x:Key="SoftMutedBrush" Color="#9298A1"/>
-      <SolidColorBrush x:Key="LineBrush" Color="#E5E7EB"/>
+      <SolidColorBrush x:Key="InkBrush" Color="#10141B"/>
+      <SolidColorBrush x:Key="MutedBrush" Color="#58647A"/>
+      <SolidColorBrush x:Key="SoftMutedBrush" Color="#737F90"/>
+      <SolidColorBrush x:Key="LineBrush" Color="#DFE4EC"/>
       <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="PanelBrush" Color="#F5F6F7"/>
+      <SolidColorBrush x:Key="PanelBrush" Color="#F6F8FC"/>
       <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="ActionBrush" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="ActionHoverBrush" Color="#EFF0F2"/>
-      <SolidColorBrush x:Key="LinkBrush" Color="#23262C"/>
-      <SolidColorBrush x:Key="DockPrimaryBackgroundBrush" Color="#292C31"/>
+      <SolidColorBrush x:Key="ActionHoverBrush" Color="#EFF4FF"/>
+      <SolidColorBrush x:Key="LinkBrush" Color="#0054ED"/>
+      <SolidColorBrush x:Key="DockPrimaryBackgroundBrush" Color="#0054ED"/>
       <SolidColorBrush x:Key="DockPrimaryForegroundBrush" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="AccentBrush" Color="#292C31"/>
-      <SolidColorBrush x:Key="AccentSoftBrush" Color="#F5F6F7"/>
+      <SolidColorBrush x:Key="AccentBrush" Color="#0054ED"/>
+      <SolidColorBrush x:Key="AccentSoftBrush" Color="#EFF5FF"/>
+      <local:LogLineConverter x:Key="LogLineConverter"/>
       <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
@@ -42,25 +44,35 @@
         <Setter Property="Padding" Value="24"/>
       </Style>
       <Style TargetType="Button">
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="FocusVisualStyle">
+          <Setter.Value>
+            <Style TargetType="Control">
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate><Rectangle Margin="-2" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" RadiusX="7" RadiusY="7"/></ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </Setter.Value>
+        </Setter>
         <Setter Property="Height" Value="34"/>
         <Setter Property="Background" Value="{DynamicResource ActionBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,0"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Template">
           <Setter.Value>
             <ControlTemplate TargetType="Button">
-              <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
               </Border>
               <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                  <Setter TargetName="Surface" Property="Opacity" Value="0.8"/>
+                  <Setter TargetName="Surface" Property="Opacity" Value="0.88"/>
                 </Trigger>
                 <Trigger Property="IsPressed" Value="True">
                   <Setter TargetName="Surface" Property="Opacity" Value="0.65"/>
@@ -79,14 +91,14 @@
       <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="{DynamicResource DockPrimaryBackgroundBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource DockPrimaryForegroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource DockPrimaryBackgroundBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FontWeight" Value="Normal"/>
       </Style>
       <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="{DynamicResource LinkBrush}"/>
-        <Setter Property="Padding" Value="6,7"/>
+        <Setter Property="Padding" Value="6,0"/>
       </Style>
       <Style x:Key="Chrome" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="Transparent"/>
@@ -107,7 +119,7 @@
       <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
       </Style>
       <Style x:Key="SettingSwitch" TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
@@ -144,7 +156,7 @@
           </Setter.Value>
         </Setter>
       </Style>
-      <SolidColorBrush x:Key="SwitchBrush" Color="#CBCED3"/>
+      <SolidColorBrush x:Key="SwitchBrush" Color="#A6B2C4"/>
       <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
@@ -162,687 +174,1099 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
       </Style>
-      <Style x:Key="NavItem" TargetType="TabItem">
-        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="Margin" Value="0,0,0,6"/>
-        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-        <Setter Property="Width" Value="Auto"/>
-        <Setter Property="Height" Value="38"/>
-        <Setter Property="FontSize" Value="13"/>
-        <Setter Property="Template">
-          <Setter.Value>
-            <ControlTemplate TargetType="TabItem">
-              <Border x:Name="Nav" CornerRadius="6" Background="Transparent" Padding="14,0">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <ContentControl ContentTemplate="{TemplateBinding Tag}" Foreground="{TemplateBinding Foreground}" Width="16" Height="16" Margin="0,0,12,0"/>
-                  <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Border>
-              <ControlTemplate.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                  <Setter TargetName="Nav" Property="Background" Value="{DynamicResource CardBrush}"/>
-                  <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                </Trigger>
-                <Trigger Property="IsMouseOver" Value="True">
-                  <Setter TargetName="Nav" Property="Background" Value="{DynamicResource PanelBrush}"/>
-                </Trigger>
-                <Trigger Property="IsKeyboardFocused" Value="True">
-                  <Setter TargetName="Nav" Property="BorderBrush" Value="{DynamicResource MutedBrush}"/>
-                  <Setter TargetName="Nav" Property="BorderThickness" Value="1"/>
-                </Trigger>
-              </ControlTemplate.Triggers>
-            </ControlTemplate>
-          </Setter.Value>
-        </Setter>
-      </Style>
-      <Style x:Key="MainNavigation" TargetType="TabControl">
-        <Setter Property="TabStripPlacement" Value="Left"/>
+      <Style x:Key="Navigation" TargetType="Button" BasedOn="{StaticResource Link}">
         <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-        <Setter Property="ItemContainerStyle" Value="{StaticResource NavItem}"/>
-        <Setter Property="Template">
-          <Setter.Value>
-            <ControlTemplate TargetType="TabControl">
-              <Grid>
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="46"/>
-                  <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Background="{DynamicResource CardBrush}" MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown">
-                  <Grid Margin="20,0,12,0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                      <ContentControl ContentTemplate="{StaticResource IconArrowLeftRight}" Width="16" Height="16" Margin="0,0,9,0"/>
-                      <TextBlock Text="CPA Dock" FontSize="14" FontWeight="Medium"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                      <Button Style="{StaticResource Chrome}" ToolTip="最小化" AutomationProperties.Name="最小化" Click="OnMinimizeClick">
-                        <ContentControl ContentTemplate="{StaticResource IconMinus}" Width="16" Height="16"/>
-                      </Button>
-                      <Button Style="{StaticResource Chrome}" ToolTip="关闭窗口" AutomationProperties.Name="关闭窗口" Click="OnCloseClick">
-                        <ContentControl ContentTemplate="{StaticResource IconX}" Width="16" Height="16"/>
-                      </Button>
-                    </StackPanel>
-                  </Grid>
-                </Border>
-                <Grid Grid.Row="1">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="146"/>
-                    <ColumnDefinition Width="*"/>
-                  </Grid.ColumnDefinitions>
-                  <Border x:Name="Sidebar" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
-                    <Grid Margin="12,21,12,18">
-                      <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                      </Grid.RowDefinitions>
-                      <StackPanel IsItemsHost="True" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once"/>
-                      <DockPanel Grid.Row="1" Margin="12,0" LastChildFill="False">
-                        <TextBlock Text="CPA Dock" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
-                        <TextBlock Text="{Binding LauncherCurrentVersionDisplay}" FontSize="11" Foreground="{DynamicResource MutedBrush}" DockPanel.Dock="Right"/>
-                      </DockPanel>
-                    </Grid>
-                  </Border>
-                  <Grid Grid.Column="1">
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="64"/>
-                      <RowDefinition Height="Auto"/>
-                      <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock x:Name="PageTitle" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}" FontSize="18" FontWeight="SemiBold" Margin="28,0" VerticalAlignment="Center"/>
-                    <Border Grid.Row="1" Background="{DynamicResource AccentSoftBrush}" Padding="28,9" Visibility="{Binding IsImportNoticeVisible, Converter={StaticResource BoolVisibility}}">
-                      <TextBlock Text="{Binding ImportNoticeText}" TextWrapping="Wrap"/>
-                    </Border>
-                    <ContentPresenter Grid.Row="2" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" TextElement.FontWeight="Normal" Margin="28,0,28,22" HorizontalAlignment="Stretch"/>
-                  </Grid>
-                </Grid>
-              </Grid>
-            </ControlTemplate>
-          </Setter.Value>
-        </Setter>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Margin" Value="0,0,16,0"/>
+        <Setter Property="Padding" Value="9,0"/>
+        <Style.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Setter Property="Background" Value="{DynamicResource ActionHoverBrush}"/>
+          </Trigger>
+        </Style.Triggers>
       </Style>
-      <Style x:Key="ConnectionExpander" TargetType="Expander">
-        <Setter Property="Template">
-          <Setter.Value>
-            <ControlTemplate TargetType="Expander">
+      <Style x:Key="HeroButton" TargetType="Button" BasedOn="{StaticResource Primary}">
+        <Setter Property="Height" Value="46"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+      </Style>
+      <Style x:Key="IntroNote" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,24,0,0"/>
+      </Style>
+      <ContextMenu x:Key="TrayMenu" x:Shared="False" Width="310" Style="{x:Null}" FontFamily="Segoe UI, Microsoft YaHei UI"
+                   FontSize="15" Foreground="{DynamicResource InkBrush}" Background="{DynamicResource CardBrush}">
+        <ContextMenu.Template>
+          <ControlTemplate TargetType="ContextMenu">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                    CornerRadius="10" Padding="16,0,16,11">
               <StackPanel>
-                <ToggleButton Style="{x:Null}" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Content="{TemplateBinding Header}" Foreground="{DynamicResource MutedBrush}" Height="34">
-                  <ToggleButton.Template>
-                    <ControlTemplate TargetType="ToggleButton">
-                      <Grid Background="Transparent">
-                        <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        <ContentControl ContentTemplate="{StaticResource IconChevronRight}" Width="16" Height="16" VerticalAlignment="Center" x:Name="Arrow" HorizontalAlignment="Right" RenderTransformOrigin=".5,.5"/>
-                      </Grid>
-                      <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                          <Setter TargetName="Arrow" Property="RenderTransform">
-                            <Setter.Value>
-                              <RotateTransform Angle="90"/>
-                            </Setter.Value>
-                          </Setter>
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                          <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                        </Trigger>
-                      </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                  </ToggleButton.Template>
-                </ToggleButton>
-                <ContentPresenter x:Name="Details" ContentSource="Content" Visibility="Collapsed"/>
+                <Grid Height="64" Margin="7,0">
+                  <TextBlock Text="CPA Dock" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Ellipse Width="8" Height="8" Fill="{Binding StatusForegroundBrush}" Margin="0,1,8,0"/>
+                    <TextBlock Text="{Binding TrayStatus}" Foreground="{Binding StatusForegroundBrush}" FontSize="14" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,0,0,5"/>
+                <ItemsPresenter/>
               </StackPanel>
-              <ControlTemplate.Triggers>
-                <Trigger Property="IsExpanded" Value="True">
-                  <Setter TargetName="Details" Property="Visibility" Value="Visible"/>
-                </Trigger>
-              </ControlTemplate.Triggers>
-            </ControlTemplate>
-          </Setter.Value>
-        </Setter>
-      </Style>
+            </Border>
+          </ControlTemplate>
+        </ContextMenu.Template>
+        <ContextMenu.Resources>
+          <Style TargetType="MenuItem">
+            <Setter Property="Height" Value="43"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                  <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="8,0">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{TemplateBinding Tag}" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets"
+                                 Foreground="{DynamicResource MutedBrush}" Margin="0,0,21,0"/>
+                      <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsHighlighted" Value="True">
+                      <Setter TargetName="Row" Property="Background" Value="{DynamicResource ActionHoverBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Row" Property="Opacity" Value="0.42"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </ContextMenu.Resources>
+        <MenuItem Tag="&#xE80F;" Header="显示主窗口" Click="OnShowFromTray"/>
+        <MenuItem Tag="&#xE768;" Header="启动服务" Command="{Binding StartCommand}"/>
+        <MenuItem Tag="&#xE71A;" Header="停止服务" Command="{Binding StopCommand}"/>
+        <MenuItem Tag="&#xE8A7;" Header="打开管理页" Command="{Binding OpenManagementCommand}"/>
+        <MenuItem Tag="&#xE8C8;" Header="复制服务地址" Command="{Binding CopyServiceUrlCommand}"/>
+        <MenuItem Tag="&#xE9D9;" Header="查看诊断" Click="OnShowDiagnosticsFromTray"/>
+        <Separator Style="{x:Null}" Background="{DynamicResource LineBrush}" Height="1" Margin="0,7,0,3"/>
+        <MenuItem Tag="&#xE8BB;" Header="退出 CPA Dock" Command="{Binding ExitApplicationCommand}"/>
+      </ContextMenu>
     </ResourceDictionary>
   </hc:Window.Resources>
-  <Grid>
-    <TabControl x:Name="MainTabs" Style="{StaticResource MainNavigation}" SelectedIndex="{Binding SelectedPage}">
-      <TabItem Header="概览" Tag="{StaticResource IconLayoutGrid}">
-        <ScrollViewer x:Name="OverviewScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Stretch" Style="{StaticResource DockScrollViewer}">
-          <Grid x:Name="OverviewContent" VerticalAlignment="Top" Height="{Binding ViewportHeight, ElementName=OverviewScroll}" MinHeight="339">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto"/>
-              <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <Grid x:Name="OverviewSummary" VerticalAlignment="Top">
-              <StackPanel Visibility="{Binding WelcomeVisibility}" Margin="0,16,0,24">
-                <TextBlock Text="添加 CPA" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,20"/>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <Button Content="安装 CPA" Command="{Binding InstallCpaCommand}" Style="{StaticResource Primary}" Margin="0,0,12,0"/>
-                  <Button Content="选择已有安装" Command="{Binding GoSettingsCommand}"/>
-                </StackPanel>
-                <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource Hint}" Margin="0,16,0,0" Visibility="{Binding UpdateStatusVisibility}"/>
-                <ProgressBar Height="3" Value="{Binding UpdateProgress}" Visibility="{Binding UpdateProgressVisibility}" Margin="0,12,0,0"/>
-              </StackPanel>
-              <StackPanel Visibility="{Binding ServiceVisibility}">
-                <Grid Height="80" Margin="0,0,0,0" x:Name="ServiceHeader">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                  </Grid.RowDefinitions>
-                  <StackPanel VerticalAlignment="Top" x:Name="ServiceIdentity" Margin="0,0,8,0">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="CLIProxyAPI" FontSize="21" FontWeight="SemiBold" Margin="0,0,12,0"/>
-                      <Ellipse Width="7" Height="7" Fill="{Binding StatusForegroundBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding StatusText}" FontSize="12"/>
-                    </StackPanel>
-                    <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Hint}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
-                  </StackPanel>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="1" Margin="16,0,0,25" x:Name="ServiceActions">
-                    <Button Command="{Binding OpenManagementCommand}" Style="{StaticResource Primary}" Visibility="{Binding ReadyActionVisibility}" AutomationProperties.Name="打开管理页">
-                      <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="打开管理页" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                        <ContentControl ContentTemplate="{StaticResource IconArrowUpRight}" Width="16" Height="16" Margin="7,0,0,0"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Content="启动 CPA" Command="{Binding StartCommand}" Style="{StaticResource Primary}" Visibility="{Binding StartActionVisibility}"/>
-                    <Button Content="停止" Command="{Binding StopCommand}" Visibility="{Binding StopActionVisibility}" Margin="8,0,0,0"/>
-                    <Button Content="诊断" Command="{Binding GoDiagnosticsCommand}" Visibility="{Binding ExternalNoticeVisibility}" Margin="8,0,0,0"/>
-                  </StackPanel>
-                </Grid>
-                <Grid Height="44" Tag="OverviewRow">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="84"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="服务地址" Foreground="{DynamicResource MutedBrush}"/>
-                  <Grid Grid.Column="1" Margin="10,0,10,0">
-                    <TextBlock Text="{Binding EndpointDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding EndpointDisplay}"/>
-                  </Grid>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                    <Button Style="{StaticResource IconButton}" Command="{Binding CopyServiceUrlCommand}" ToolTip="复制服务地址" AutomationProperties.Name="复制服务地址">
-                      <ContentControl ContentTemplate="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                  </StackPanel>
-                </Grid>
-                <Border Height="1" Background="{DynamicResource LineBrush}"/>
-                <Grid Height="44" Tag="OverviewRow">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="84"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="管理密钥" Foreground="{DynamicResource MutedBrush}"/>
-                  <Grid Grid.Column="1" Margin="10,0,10,0">
-                    <TextBlock Text="{Binding ManagementSecretKeyDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ManagementSecretKeyDisplay}"/>
-                  </Grid>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                    <Button Style="{StaticResource IconButton}" Command="{Binding CopyManagementSecretKeyCommand}" ToolTip="复制管理密钥" AutomationProperties.Name="复制管理密钥">
-                      <ContentControl ContentTemplate="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                  </StackPanel>
-                </Grid>
-                <Border Height="1" Background="{DynamicResource LineBrush}"/>
-                <Grid Height="54" Tag="OverviewRow">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="84"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="凭证" Foreground="{DynamicResource MutedBrush}"/>
-                  <Grid Grid.Column="1" Margin="10,0,10,0">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding CredentialsSummary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding CredentialsSummary}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding AuthDirectoryDisplay}" ToolTip="{Binding AuthDirectoryDisplay}" TextTrimming="CharacterEllipsis" MaxWidth="160" Margin="12,0,0,0" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
-                  </Grid>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                    <Button Style="{StaticResource IconButton}" Command="{Binding OpenAuthDirectoryCommand}" ToolTip="打开凭证目录" AutomationProperties.Name="打开凭证目录" Margin="0,0,4,0">
-                      <ContentControl ContentTemplate="{StaticResource IconFolderOpen}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                    <Button Style="{StaticResource IconButton}" Command="{Binding ImportCredentialsCommand}" ToolTip="导入凭证" AutomationProperties.Name="导入凭证">
-                      <ContentControl ContentTemplate="{StaticResource IconFileInput}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                  </StackPanel>
-                </Grid>
-                <Border Height="1" Background="{DynamicResource LineBrush}"/>
-              </StackPanel>
-            </Grid>
-            <Grid Grid.Row="1" Margin="0,18,0,0" x:Name="RecentLogSection">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="42"/>
-                <RowDefinition Height="*"/>
-              </Grid.RowDefinitions>
-              <DockPanel Height="34" VerticalAlignment="Top">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Right">
-                  <Button Style="{StaticResource IconButton}" Command="{Binding GoDiagnosticsCommand}" ToolTip="全部日志" AutomationProperties.Name="全部日志">
-                    <ContentControl ContentTemplate="{StaticResource IconArrowUpRight}" Width="16" Height="16" VerticalAlignment="Center"/>
-                  </Button>
-                </StackPanel>
-                <TextBlock Text="最近日志" FontWeight="SemiBold"/>
-              </DockPanel>
-              <Border Grid.Row="1" x:Name="RecentLogSurface" Background="{DynamicResource PanelBrush}" CornerRadius="5" Padding="12,10" SizeChanged="OnRecentLogSizeChanged">
-                  <Grid>
-                    <TextBlock Text="无" Style="{StaticResource Hint}" HorizontalAlignment="Center" Height="24" Visibility="{Binding RecentEmptyVisibility}"/>
-                    <ItemsControl x:Name="RecentLogItems" ItemsSource="{Binding RecentActivityLines}" Visibility="{Binding RecentActivityVisibility}" VerticalAlignment="Top">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <TextBlock Text="{Binding}" Height="26" FontSize="12" FontFamily="Consolas, Microsoft YaHei UI" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Grid>
-              </Border>
-            </Grid>
-          </Grid>
-        </ScrollViewer>
-      </TabItem>
-      <TabItem Header="诊断" Tag="{StaticResource IconTerminal}">
-        <Grid MinHeight="240">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="48"/>
-            <RowDefinition Height="66"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="42"/>
-          </Grid.RowDefinitions>
-          <Border Background="Transparent" CornerRadius="0" Padding="0,0,0,14" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-              </Grid.ColumnDefinitions>
-              <Grid Grid.Column="0" Margin="0,0,18,0">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto"/>
-                  <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="进程" Style="{StaticResource Hint}" Margin="0,0,9,0"/>
-                <TextBlock Text="{Binding ProcessCheckText}" Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessCheckText}"/>
-              </Grid>
-              <Grid Grid.Column="1" Margin="0,0,18,0">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto"/>
-                  <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="配置" Style="{StaticResource Hint}" Margin="0,0,9,0"/>
-                <TextBlock Text="{Binding ConfigurationCheckText}" Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding ConfigurationCheckText}"/>
-              </Grid>
-              <Grid Grid.Column="2" Margin="0,0,18,0">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto"/>
-                  <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="HTTP" Style="{StaticResource Hint}" Margin="0,0,9,0"/>
-                <TextBlock Text="{Binding HttpCheckText}" Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding HttpCheckText}"/>
-              </Grid>
-              <Button Style="{StaticResource IconButton}" Command="{Binding RefreshCommand}" ToolTip="重新检查" AutomationProperties.Name="重新检查" Grid.Column="3">
-                <ContentControl ContentTemplate="{StaticResource IconRefreshCw}" Width="16" Height="16" VerticalAlignment="Center"/>
-              </Button>
-            </Grid>
+  <Grid Background="{DynamicResource WindowBackgroundBrush}">
+    <Grid VerticalAlignment="Top" Height="44" Background="Transparent" MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown">
+      <Button HorizontalAlignment="Left" Command="{Binding GoOverviewCommand}" Style="{StaticResource Link}" Margin="14,0" ToolTip="返回概览">
+        <StackPanel Orientation="Horizontal">
+          <Border Width="13" Height="13" BorderThickness="2" BorderBrush="{DynamicResource AccentBrush}" CornerRadius="2.5"
+                  Margin="3,0,11,0" RenderTransformOrigin="0.5,0.5">
+            <Border.RenderTransform><RotateTransform Angle="45"/></Border.RenderTransform>
           </Border>
-          <Grid Grid.Row="1" VerticalAlignment="Center">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Grid Margin="0,0,10,0" x:Name="SearchField" Height="34">
-              <TextBox x:Name="LogSearchBox" Text="{Binding LogSearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="搜索日志" Height="34" Padding="32,0,10,0" Style="{StaticResource DockSearchBox}"/>
-              <ContentControl ContentTemplate="{StaticResource IconSearch}" Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False" x:Name="SearchIcon"/>
-              <TextBlock Text="搜索日志" Margin="32,0,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="13" IsHitTestVisible="False" x:Name="SearchPlaceholder" VerticalAlignment="Center">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock">
-                    <Setter Property="Visibility" Value="Collapsed"/>
+          <TextBlock Text="CPA Dock" FontSize="18" FontWeight="SemiBold"/>
+        </StackPanel>
+      </Button>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,4,0">
+        <Button Command="{Binding GoOverviewCommand}" AutomationProperties.Name="概览">
+          <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource Navigation}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedPage}" Value="0">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <TextBlock Text="概览" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/>
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding GoDiagnosticsCommand}" AutomationProperties.Name="诊断">
+          <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource Navigation}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedPage}" Value="1">
+                  <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+          <StackPanel Orientation="Horizontal">
+            <Path Width="16" Height="16" Margin="0,0,9,0" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"
+                  StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Data="M3.5,1 L1.5,1 1.5,5 A3.5,3.5 0 0 0 8.5,5 L8.5,1 6.5,1 M5,8.5 L5,10 A4,4 0 0 0 13,10 L13,7 M13,7 A1.6,1.6 0 1 1 13,3.8 A1.6,1.6 0 1 1 13,7"/>
+            <TextBlock Text="诊断" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/>
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding GoSettingsCommand}" AutomationProperties.Name="设置">
+          <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource Navigation}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedPage}" Value="2">
+                  <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <TextBlock Text="设置" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/>
+          </StackPanel>
+        </Button>
+        <Button Style="{StaticResource Chrome}" Width="44" ToolTip="最小化" AutomationProperties.Name="最小化" Click="OnMinimizeClick" ContentTemplate="{StaticResource IconMinus}" Foreground="{DynamicResource InkBrush}"/>
+        <Button Style="{StaticResource Chrome}" Width="44" ToolTip="关闭" AutomationProperties.Name="关闭" Click="OnCloseClick" ContentTemplate="{StaticResource IconX}" Foreground="{DynamicResource InkBrush}"/>
+      </StackPanel>
+    </Grid>
+    <TabControl Style="{x:Null}" x:Name="MainTabs" Margin="0,46,0,0" SelectedIndex="{Binding SelectedPage, Mode=TwoWay}" FontSize="14">
+      <TabControl.Template>
+        <ControlTemplate TargetType="TabControl">
+          <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch" TextElement.FontWeight="Normal"/>
+        </ControlTemplate>
+      </TabControl.Template>
+      <TabItem Header="概览">
+        <ScrollViewer x:Name="OverviewScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      VerticalContentAlignment="Stretch" Style="{StaticResource DockScrollViewer}">
+          <Grid MinHeight="{Binding ViewportHeight, ElementName=OverviewScroll}" Margin="24,0">
+            <Grid Visibility="{Binding WelcomeVisibility}" MaxWidth="638" VerticalAlignment="Center" Margin="0,20,0,48">
+              <StackPanel>
+                <StackPanel.Style>
+                  <Style TargetType="StackPanel">
                     <Style.Triggers>
-                      <DataTrigger Binding="{Binding ElementName=LogSearchBox, Path=Text}" Value="">
-                        <Setter Property="Visibility" Value="Visible"/>
+                      <DataTrigger Binding="{Binding IsUpdateInProgress}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed"/>
                       </DataTrigger>
                     </Style.Triggers>
                   </Style>
-                </TextBlock.Style>
-              </TextBlock>
-            </Grid>
-            <ComboBox Foreground="{DynamicResource InkBrush}" SelectedIndex="{Binding LogScope}" Width="108" VerticalContentAlignment="Center" AutomationProperties.Name="日志筛选" Height="34" x:Name="LogFilter" Grid.Column="1">
-              <ComboBoxItem Content="全部日志"/>
-              <ComboBoxItem Content="错误与失败"/>
-              <ComboBoxItem Content="启动器"/>
-              <ComboBoxItem Content="CPA 输出"/>
-            </ComboBox>
-          </Grid>
-          <Border Grid.Row="2" Background="{DynamicResource PanelBrush}" CornerRadius="5" Padding="4,12">
-            <Grid>
-              <TextBlock Text="无" Foreground="{DynamicResource MutedBrush}" FontSize="12" HorizontalAlignment="Center">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding ElementName=DiagnosticListBox, Path=Items.Count}" Value="0">
-                        <Setter Property="Visibility" Value="Visible"/>
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </TextBlock.Style>
-              </TextBlock>
-              <ListBox x:Name="DiagnosticListBox" ItemsSource="{Binding DiagnosticView}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource InkBrush}" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" SelectionMode="Extended" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Auto" IsVisibleChanged="OnDiagnosticVisibilityChanged" Style="{StaticResource DockLogList}">
-                <ListBox.ItemContainerStyle>
-                  <Style TargetType="ListBoxItem">
-                    <Setter Property="Padding" Value="8,0"/>
-                    <Setter Property="Height" Value="26"/>
-                    <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                  </Style>
-                </ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding}" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-            </Grid>
-          </Border>
-          <DockPanel Grid.Row="3" VerticalAlignment="Bottom">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Right">
-              <Button Style="{StaticResource IconButton}" Command="{Binding CopyVisibleLogsCommand}" ToolTip="复制当前日志" AutomationProperties.Name="复制当前日志" Margin="8,0,0,0">
-                <ContentControl ContentTemplate="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center"/>
-              </Button>
-              <Button Style="{StaticResource IconButton}" Command="{Binding CopyLogsCommand}" ToolTip="复制全部日志" AutomationProperties.Name="复制全部日志" Margin="8,0,0,0">
-                <ContentControl ContentTemplate="{StaticResource IconCopyPlus}" Width="16" Height="16" VerticalAlignment="Center"/>
-              </Button>
-              <Button Style="{StaticResource IconButton}" Command="{Binding ExportLogsCommand}" ToolTip="导出日志" AutomationProperties.Name="导出日志" Margin="8,0,0,0">
-                <ContentControl ContentTemplate="{StaticResource IconDownload}" Width="16" Height="16" VerticalAlignment="Center"/>
-              </Button>
-              <Button Style="{StaticResource IconButton}" Command="{Binding ClearLogsCommand}" ToolTip="清空日志" AutomationProperties.Name="清空日志" Margin="8,0,0,0">
-                <ContentControl ContentTemplate="{StaticResource IconTrash2}" Width="16" Height="16" VerticalAlignment="Center"/>
-              </Button>
-            </StackPanel>
-            <CheckBox Content="跟随日志" IsChecked="{Binding AutoScrollLogs}" ToolTip="最多保留 400 行" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
-          </DockPanel>
-        </Grid>
-      </TabItem>
-      <TabItem Header="设置" Tag="{StaticResource IconSettings2}" IsEnabled="{Binding CanEditSettings}">
-        <Grid x:Name="SettingsViewport">
-          <ScrollViewer x:Name="SettingsScroll" VerticalAlignment="Stretch" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Top" Style="{StaticResource DockScrollViewer}">
-            <Grid x:Name="SettingsContent" VerticalAlignment="Top">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-              </Grid.RowDefinitions>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-              </Grid.ColumnDefinitions>
-              <StackPanel x:Name="SettingsServiceGroup">
-                <DockPanel Height="30" Tag="SectionHeading">
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Right">
-                    <Button Command="{Binding ToggleConfigurationInfoVisibilityCommand}" ToolTip="{Binding ConfigurationVisibilityActionText}" AutomationProperties.Name="{Binding ConfigurationVisibilityActionText}">
+                </StackPanel.Style>
+                <StackPanel Visibility="{Binding FirstRunVisibility}">
+                  <TextBlock Text="CLIProxyAPI" TextAlignment="Center" FontSize="41" FontWeight="SemiBold"/>
+                  <TextBlock Style="{StaticResource IntroNote}" Text="首次使用，请安装 CPA 或选择电脑上已有的程序和配置。" FontSize="16"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,42,0,80">
+                    <Button Content="安装 CPA" Command="{Binding InstallCpaCommand}" Style="{StaticResource HeroButton}" Width="157"/>
+                    <Button Content="选择已有安装" Command="{Binding EditInstallationCommand}" Height="46" Width="195" FontSize="17" Margin="18,0,0,0"/>
+                  </StackPanel>
+                  <Border Height="1" Background="{DynamicResource LineBrush}"/>
+                  <TextBlock Style="{StaticResource IntroNote}" Text="新安装的文件会保存在 CPA Dock 旁的 cpa 文件夹中。" FontSize="14"/>
+                  <TextBlock Style="{StaticResource IntroNote}" Text="选择已有安装时，请准备好 cli-proxy-api.exe 和配套的 YAML 配置文件。" FontSize="14" Margin="0,14,0,0"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding RepairVisibility}">
+                  <TextBlock Text="{Binding RepairTitle}" TextAlignment="Center" FontSize="36" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding RepairHint}" Style="{StaticResource IntroNote}"/>
+                  <TextBlock Text="{Binding SetupPath}" Style="{StaticResource IntroNote}" TextWrapping="NoWrap"
+                             FontFamily="Consolas, Microsoft YaHei UI" TextTrimming="CharacterEllipsis" ToolTip="{Binding SetupPath}"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,40,0,35">
+                    <Button Visibility="{Binding ResumeVisibility}" Content="继续配置" Command="{Binding ResumeSetupCommand}"
+                            Style="{StaticResource HeroButton}" Width="147" Margin="0,0,16,0"/>
+                    <Button Content="选择已有安装" Command="{Binding EditInstallationCommand}" FontSize="16" Height="46" Width="164">
                       <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
-                          <Setter Property="ContentTemplate" Value="{StaticResource IconEyeOff}"/>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                           <Style.Triggers>
-                            <DataTrigger Binding="{Binding ConfigurationVisibilityActionText}" Value="显示信息">
-                              <Setter Property="ContentTemplate" Value="{StaticResource IconEye}"/>
+                            <DataTrigger Binding="{Binding ResumeVisibility}" Value="Collapsed">
+                              <Setter Property="Background" Value="{DynamicResource DockPrimaryBackgroundBrush}"/>
+                              <Setter Property="Foreground" Value="{DynamicResource DockPrimaryForegroundBrush}"/>
+                              <Setter Property="BorderThickness" Value="0"/>
                             </DataTrigger>
                           </Style.Triggers>
                         </Style>
                       </Button.Style>
                     </Button>
+                    <Button Content="查看诊断" Command="{Binding GoDiagnosticsCommand}" FontSize="16" Height="46" Width="134" Margin="16,0,0,0"/>
                   </StackPanel>
-                  <TextBlock Text="服务" FontWeight="SemiBold"/>
-                </DockPanel>
-                <Grid Height="38" Tag="SettingsRow:43">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="84"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="程序"/>
-                  <Grid Grid.Column="1" Margin="12,0,12,0">
-                    <Border Height="32" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="5" Padding="11,0" Tag="SettingsField">
-                      <TextBlock Text="{Binding ExecutablePathDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ExecutablePathDisplay}"/>
-                    </Border>
-                  </Grid>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                    <Button Style="{StaticResource IconButton}" Command="{Binding OpenExecutableDirCommand}" ToolTip="打开程序目录" AutomationProperties.Name="打开程序目录" Margin="0,0,4,0">
-                      <ContentControl ContentTemplate="{StaticResource IconFolderOpen}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                    <Button Style="{StaticResource IconButton}" Command="{Binding BrowseExecutableCommand}" ToolTip="选择程序" AutomationProperties.Name="选择程序">
-                      <ContentControl ContentTemplate="{StaticResource IconFileSearch}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                  </StackPanel>
-                </Grid>
-                <Grid Height="38" Tag="SettingsRow:43">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="84"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="配置"/>
-                  <Grid Grid.Column="1" Margin="12,0,12,0">
-                    <Border Height="32" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="5" Padding="11,0" Tag="SettingsField">
-                      <TextBlock Text="{Binding ConfigPathDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ConfigPathDisplay}"/>
-                    </Border>
-                  </Grid>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                    <Button Style="{StaticResource IconButton}" Command="{Binding OpenConfigurationFileCommand}" ToolTip="编辑配置" AutomationProperties.Name="编辑配置" Margin="0,0,4,0">
-                      <ContentControl ContentTemplate="{StaticResource IconSquarePen}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                    <Button Style="{StaticResource IconButton}" Command="{Binding BrowseConfigCommand}" ToolTip="选择配置" AutomationProperties.Name="选择配置">
-                      <ContentControl ContentTemplate="{StaticResource IconFileSearch}" Width="16" Height="16" VerticalAlignment="Center"/>
-                    </Button>
-                  </StackPanel>
-                </Grid>
-                <Expander Header="连接信息" Style="{StaticResource ConnectionExpander}" x:Name="ConnectionDetails">
-                  <StackPanel>
-                    <Grid Height="38" Tag="SettingsRow:38">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="84"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Text="监听" Foreground="{DynamicResource MutedBrush}"/>
-                      <Grid Grid.Column="1" Margin="12,0,12,0">
-                        <TextBlock Text="{Binding ListenerDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ListenerDisplay}"/>
-                      </Grid>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2"/>
-                    </Grid>
-                    <Grid Height="38" Tag="SettingsRow:38">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="84"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Text="管理页" Foreground="{DynamicResource MutedBrush}"/>
-                      <Grid Grid.Column="1" Margin="12,0,12,0">
-                        <TextBlock Text="{Binding ManagementUrlDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ManagementUrlDisplay}"/>
-                      </Grid>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                        <Button Style="{StaticResource IconButton}" Command="{Binding OpenManagementCommand}" ToolTip="打开管理页" AutomationProperties.Name="打开管理页">
-                          <ContentControl ContentTemplate="{StaticResource IconArrowUpRight}" Width="16" Height="16" VerticalAlignment="Center"/>
-                        </Button>
-                      </StackPanel>
-                    </Grid>
-                    <Grid Height="38" Tag="SettingsRow:38">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="84"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Text="凭证目录" Foreground="{DynamicResource MutedBrush}"/>
-                      <Grid Grid.Column="1" Margin="12,0,12,0">
-                        <TextBlock Text="{Binding AuthDirectoryDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding AuthDirectoryDisplay}"/>
-                      </Grid>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                        <Button Style="{StaticResource IconButton}" Command="{Binding OpenAuthDirectoryCommand}" ToolTip="打开凭证目录" AutomationProperties.Name="打开凭证目录">
-                          <ContentControl ContentTemplate="{StaticResource IconFolderOpen}" Width="16" Height="16" VerticalAlignment="Center"/>
-                        </Button>
-                      </StackPanel>
-                    </Grid>
-                    <Grid Height="38" Tag="SettingsRow:38">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="84"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Text="日志目录" Foreground="{DynamicResource MutedBrush}"/>
-                      <Grid Grid.Column="1" Margin="12,0,12,0">
-                        <TextBlock Text="{Binding LogDirectoryDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LogDirectoryDisplay}"/>
-                      </Grid>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                        <Button Style="{StaticResource IconButton}" Command="{Binding OpenLogsCommand}" ToolTip="打开日志目录" AutomationProperties.Name="打开日志目录">
-                          <ContentControl ContentTemplate="{StaticResource IconFolderOpen}" Width="16" Height="16" VerticalAlignment="Center"/>
-                        </Button>
-                      </StackPanel>
-                    </Grid>
-                  </StackPanel>
-                </Expander>
-              </StackPanel>
-              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0" x:Name="SettingsPreferencesGroup" Grid.Row="1">
-                <StackPanel>
-                  <DockPanel Height="26" Tag="SectionHeading">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Right"/>
-                    <TextBlock Text="偏好" FontWeight="SemiBold"/>
-                  </DockPanel>
-                  <CheckBox Content="登录时打开 CPA Dock" IsChecked="{Binding LaunchOnWindowsStartup}" Style="{StaticResource SettingSwitch}" AutomationProperties.Name="登录时打开 CPA Dock"/>
-                  <Grid Height="36" Tag="SettingsRow:40">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <CheckBox Grid.ColumnSpan="2" Content="自动启动 CPA" IsChecked="{Binding AutoStartService}" Style="{StaticResource SettingSwitch}"/>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,54,0" Visibility="{Binding AutoStartService, Converter={StaticResource BoolVisibility}}">
-                      <TextBlock Text="延迟" Style="{StaticResource Hint}" Margin="0,0,8,0"/>
-                      <hc:NumericUpDown Value="{Binding AutoStartDelaySeconds}" Minimum="0" Maximum="300" Width="60" Height="28" VerticalContentAlignment="Center" AutomationProperties.Name="启动延迟秒数"/>
-                      <TextBlock Text="秒" Style="{StaticResource Hint}" Margin="8,0,0,0"/>
-                    </StackPanel>
-                  </Grid>
-                  <CheckBox Content="启动后打开管理页" IsChecked="{Binding OpenManagementPageAfterStart}" Style="{StaticResource SettingSwitch}" AutomationProperties.Name="启动后打开管理页"/>
-                  <CheckBox Content="关闭到托盘" IsChecked="{Binding MinimizeToTrayOnClose}" Style="{StaticResource SettingSwitch}" AutomationProperties.Name="关闭到托盘"/>
-                  <Grid Height="36" Tag="SettingsRow:40">
-                    <TextBlock Text="外观"/>
-                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                      <StackPanel Orientation="Horizontal">
-                        <Button Content="浅色" Command="{Binding SetLightThemeCommand}">
-                          <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource ThemeChoice}">
-                              <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsDarkMode}" Value="False">
-                                  <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
-                                  <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                                </DataTrigger>
-                              </Style.Triggers>
-                            </Style>
-                          </Button.Style>
-                        </Button>
-                        <Button Content="深色" Command="{Binding SetDarkThemeCommand}" Margin="2,0,0,0">
-                          <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource ThemeChoice}">
-                              <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsDarkMode}" Value="True">
-                                  <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
-                                  <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                                </DataTrigger>
-                              </Style.Triggers>
-                            </Style>
-                          </Button.Style>
-                        </Button>
-                      </StackPanel>
-                    </Border>
-                  </Grid>
+                  <Button Content="重新安装 CPA" Visibility="{Binding ReinstallVisibility}" HorizontalAlignment="Center"
+                          Style="{StaticResource Link}" Command="{Binding InstallCpaCommand}" FontSize="15"/>
                 </StackPanel>
-              </Border>
-              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0" x:Name="SettingsVersionGroup" Grid.Row="2">
-                <Expander Header="版本与更新" Style="{StaticResource ConnectionExpander}" x:Name="VersionDetails">
-                <Grid x:Name="VersionLayout">
-                  <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                  </Grid.RowDefinitions>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                  </Grid.ColumnDefinitions>
-
-                  <StackPanel x:Name="LauncherVersionGroup" Grid.Row="1">
-                    <Grid Height="38" Tag="SettingsRow:43">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="84"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Text="CPA Dock" Foreground="{DynamicResource MutedBrush}"/>
-                      <Grid Grid.Column="1" Margin="12,0,12,0">
-                        <TextBlock Text="{Binding LauncherCurrentVersionDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LauncherCurrentVersionDisplay}"/>
-                      </Grid>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-<Button Style="{StaticResource IconButton}" ToolTip="更多" AutomationProperties.Name="更多" Click="OnMoreClick">
-                        <Button.ContextMenu>
-                          <ContextMenu Placement="Bottom" HorizontalOffset="0" VerticalOffset="4" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                            <MenuItem Header="检查全部更新" Command="{Binding CheckAllUpdatesCommand}"/>
-                            <MenuItem Header="打开配置目录" Command="{Binding OpenConfigDirCommand}"/>
-                            <MenuItem Header="打开日志目录" Command="{Binding OpenLogsCommand}"/>
-                            <Separator/>
-                            <MenuItem Header="CPA Dock · GitHub" Command="{Binding OpenRepositoryCommand}"/>
-                            <MenuItem Header="CLIProxyAPI · GitHub" Command="{Binding OpenCpaRepositoryCommand}"/>
-                          </ContextMenu>
-                        </Button.ContextMenu>
-                        <ContentControl ContentTemplate="{StaticResource IconMoreHorizontal}" Width="16" Height="16" VerticalAlignment="Center"/>
-                      </Button>
-                        <Button Content="{Binding LauncherUpdateActionText}" Command="{Binding CheckLauncherUpdateCommand}"/>
-                      </StackPanel>
-                    </Grid>
-                    <TextBlock Text="{Binding LauncherUpdateStatusText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LauncherUpdateStatusText}" Margin="96,0,0,4" FontSize="12" Foreground="{DynamicResource MutedBrush}">
-                      <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding LauncherUpdateStatusText}" Value="">
-                              <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </TextBlock.Style>
-                    </TextBlock>
-                    <ProgressBar Height="3" Value="{Binding LauncherUpdateProgress}" Visibility="{Binding LauncherUpdateProgressVisibility}" Margin="96,0,0,8"/>
+              </StackPanel>
+              <StackPanel Visibility="{Binding IsUpdateInProgress,Converter={StaticResource BoolVisibility}}" Width="510">
+                <TextBlock Text="正在安装 CPA" TextAlignment="Center" FontSize="36" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource IntroNote}"/>
+                <ProgressBar Height="6" Margin="0,38,0,14" Foreground="{DynamicResource AccentBrush}" Value="{Binding UpdateProgress,Mode=OneWay}">
+                  <ProgressBar.Style>
+                    <Style TargetType="ProgressBar">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding UpdateProgress}" Value="0"><Setter Property="IsIndeterminate" Value="True"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </ProgressBar.Style>
+                </ProgressBar>
+                <TextBlock Style="{StaticResource IntroNote}" Text="安装完成后，可以设置监听地址和管理密钥。"/>
+              </StackPanel>
+            </Grid>
+            <Grid Visibility="{Binding ServiceVisibility}" MaxWidth="740">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="0.94*" MinHeight="10"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="1.14*" MinHeight="16"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition MinHeight="6">
+                  <RowDefinition.Style>
+                    <Style TargetType="RowDefinition">
+                      <Setter Property="Height" Value="1.86*"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRecentExpanded}" Value="True"><Setter Property="Height" Value="0.25*"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </RowDefinition.Style>
+                </RowDefinition>
+                <RowDefinition Height="78"/>
+              </Grid.RowDefinitions>
+              <StackPanel Grid.Row="1">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="22">
+                  <Ellipse Height="10" Width="10" Fill="{Binding StatusForegroundBrush}" Margin="0,1,7,0"/>
+                  <TextBlock Text="{Binding Overview.State}" FontSize="16" Foreground="{Binding StatusForegroundBrush}"/>
+                </StackPanel>
+                <TextBlock Text="CLIProxyAPI" TextAlignment="Center" FontWeight="Bold">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                      <Setter Property="FontSize" Value="43"/>
+                      <Setter Property="Margin" Value="0,14,0,5"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRecentExpanded}" Value="True">
+                          <Setter Property="FontSize" Value="36"/>
+                          <Setter Property="Margin" Value="0,8,0,9"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="32" Margin="7,0,0,0">
+                  <TextBlock Text="{Binding EndpointDisplay}" FontSize="19.5" MaxWidth="580" TextTrimming="CharacterEllipsis"
+                             ToolTip="{Binding EndpointDisplay}" Foreground="{DynamicResource SoftMutedBrush}"/>
+                  <Button Command="{Binding CopyServiceUrlCommand}" AutomationProperties.Name="复制服务地址" ToolTip="复制服务地址"
+                          Style="{StaticResource IconButton}" ContentTemplate="{StaticResource IconCopy}" Margin="7,0,0,0"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Overview.Help}">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource IntroNote}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Overview.Help}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,29,0,0">
+                  <Button Style="{StaticResource HeroButton}" Command="{Binding Overview.Primary}" Width="182">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{Binding Overview.PrimaryLabel}" Foreground="{DynamicResource DockPrimaryForegroundBrush}"/>
+                      <Path Width="15" Height="15" Data="M2,13 L13,2 M3,2 L13,2 13,12" StrokeThickness="1.65" Margin="8,1,0,0"
+                            Stroke="{DynamicResource DockPrimaryForegroundBrush}" VerticalAlignment="Center" Visibility="{Binding Overview.OpensBrowser, Converter={StaticResource BoolVisibility}}"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Content="{Binding Overview.SecondaryLabel}" Command="{Binding Overview.Secondary}" Width="122" Height="46"
+                          Margin="18,0,0,0" FontSize="18" FontWeight="Normal">
+                    <Button.Style>
+                      <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Overview.OpensBrowser}" Value="True"><Setter Property="BorderThickness" Value="0"/></DataTrigger>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource ActionHoverBrush}"/></Trigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Button.Style>
+                  </Button>
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Grid.Row="3">
+                <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Overview.External}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </StackPanel.Style>
+                <Grid Height="54" TextElement.FontSize="16" Visibility="{Binding OverviewCredentialsVisibility}">
+                  <Border Height="1" Background="{DynamicResource LineBrush}" VerticalAlignment="Top"/>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="管理密钥" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock Text="{Binding ManagementSecretKeyDisplay}" FontSize="18" Foreground="{DynamicResource MutedBrush}" Margin="16,0,7,0" ToolTip="{Binding ManagementSecretKeyToolTip}"/>
+                    <Button Command="{Binding CopyManagementSecretKeyCommand}" Style="{StaticResource IconButton}" AutomationProperties.Name="复制管理密钥"
+                            ContentTemplate="{StaticResource IconCopy}" ToolTip="复制管理密钥"/>
                   </StackPanel>
-                  <StackPanel x:Name="CpaVersionGroup" Grid.Row="2">
-                    <Grid Height="38" Tag="SettingsRow:43">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="84"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Text="CLIProxyAPI" Foreground="{DynamicResource MutedBrush}"/>
-                      <Grid Grid.Column="1" Margin="12,0,12,0">
-                        <TextBlock Text="{Binding CurrentCpaVersionDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentCpaVersionDisplay}"/>
-                      </Grid>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                        <Button Content="{Binding UpdateActionText}" Command="{Binding CheckForUpdateCommand}"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Command="{Binding OpenAuthDirectoryCommand}" ToolTip="打开凭证文件夹" AutomationProperties.Name="打开凭证文件夹"
+                            Padding="0" Background="Transparent" BorderThickness="0" FontSize="16">
+                      <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                          <Border CornerRadius="5" Background="Transparent" x:Name="Surface">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                          </Border>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ActionHoverBrush}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Cursor" Value="Arrow"/></Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </Button.Template>
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="凭证文件" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Text="{Binding CredentialFileCount}" Margin="10,0,0,0"/>
                       </StackPanel>
-                    </Grid>
-                    <TextBlock Text="{Binding UpdateStatusText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding UpdateStatusText}" Margin="96,0,0,4" FontSize="12" Foreground="{DynamicResource MutedBrush}">
-                      <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding UpdateStatusText}" Value="">
-                              <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </TextBlock.Style>
-                    </TextBlock>
-                    <ProgressBar Height="3" Value="{Binding UpdateProgress}" Visibility="{Binding UpdateProgressVisibility}" Margin="96,0,0,8"/>
-                    <CheckBox Content="自动检查 CPA 更新" IsChecked="{Binding CheckForUpdatesOnStartup}" Style="{StaticResource SettingSwitch}" AutomationProperties.Name="自动检查 CPA 更新"/>
+                    </Button>
+                    <Button Command="{Binding ImportCredentialsCommand}" Content="导入凭证" ToolTip="{Binding CredentialActivationHint}"
+                            Style="{StaticResource Link}" FontSize="16" Padding="0" Margin="26,0,0,0"/>
                   </StackPanel>
                 </Grid>
-                </Expander>
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1">
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="62"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="最近日志" FontSize="18" FontWeight="Bold"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                      <Button Style="{StaticResource Link}" Content="查看诊断 →" Command="{Binding GoDiagnosticsCommand}" FontSize="15"
+                              Visibility="{Binding IsRecentExpanded, Converter={StaticResource BoolVisibility}}" Margin="0,0,24,0"/>
+                      <ToggleButton Style="{x:Null}" Visibility="{Binding RecentActivityVisibility}" IsChecked="{Binding IsRecentExpanded, Mode=TwoWay}" Width="60" Height="36" Cursor="Hand"
+                                    Foreground="{DynamicResource AccentBrush}" AutomationProperties.Name="展开或收起最近日志">
+                        <ToggleButton.Template>
+                          <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Surface" Background="Transparent" CornerRadius="6">
+                              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <TextBlock VerticalAlignment="Center" x:Name="Label" Text="展开" FontSize="15" Foreground="{TemplateBinding Foreground}"/>
+                                <ContentControl x:Name="Chevron" ContentTemplate="{StaticResource IconChevronDown}" Foreground="{TemplateBinding Foreground}" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                              </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                              <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Label" Property="Text" Value="收起"/>
+                                <Setter TargetName="Chevron" Property="ContentTemplate" Value="{StaticResource IconChevronUp}"/>
+                              </Trigger>
+                              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ActionHoverBrush}"/></Trigger>
+                            </ControlTemplate.Triggers>
+                          </ControlTemplate>
+                        </ToggleButton.Template>
+                      </ToggleButton>
+                    </StackPanel>
+                    <TextBlock Text="暂无日志" Margin="104,0,0,0" Foreground="{DynamicResource MutedBrush}" Visibility="{Binding RecentEmptyVisibility}"/>
+                    <ItemsControl ItemsSource="{Binding RecentActivityLines}" VerticalAlignment="Center" Visibility="{Binding RecentActivityVisibility}">
+                      <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                          <Setter Property="Margin" Value="104,0,80,0"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRecentExpanded}" Value="True">
+                              <Setter Property="Grid.Row" Value="1"/>
+                              <Setter Property="Margin" Value="0,0,0,8"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </ItemsControl.Style>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Grid DataContext="{Binding Converter={StaticResource LogLineConverter}}" Height="34"
+                                TextElement.FontFamily="Consolas, Microsoft YaHei UI" TextElement.FontSize="16">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="100"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" Text="{Binding Time}" Foreground="{DynamicResource MutedBrush}"/>
+                            <DockPanel Grid.Column="1" LastChildFill="True">
+                              <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.IsRecentExpanded, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="False">
+                                      <Setter Property="HorizontalAlignment" Value="Left"/>
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </DockPanel.Style>
+                              <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"
+                                         Text="{Binding Result}">
+                                <TextBlock.Style>
+                                  <Style TargetType="TextBlock">
+                                    <Setter Property="Margin" Value="40,0,2,0"/>
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding Result}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </TextBlock.Style>
+                              </TextBlock>
+                              <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/></DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                              </TextBlock>
+                            </DockPanel>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </Border>
+              </StackPanel>
+              <Border Grid.Row="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Height="74"
+                      Visibility="{Binding Overview.External, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="CPA Dock 无法停止其他程序启动的进程。" Foreground="{DynamicResource MutedBrush}" FontSize="15" TextAlignment="Center"/>
               </Border>
+              <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Center">
+                <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                      <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                          <Condition Binding="{Binding IsRecentExpanded}" Value="True"/>
+                          <Condition Binding="{Binding IsImportNoticeVisible}" Value="True"/>
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Visibility" Value="Hidden"/>
+                      </MultiDataTrigger>
+                      <DataTrigger Binding="{Binding Overview.Metadata}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{Binding Overview.Metadata}" Foreground="{DynamicResource MutedBrush}" FontSize="14.5"/>
+                <Button Style="{StaticResource IconButton}" ContentTemplate="{StaticResource IconRefreshCw}" Margin="6,0,0,0" Command="{Binding RefreshCommand}"
+                        AutomationProperties.Name="刷新状态" ToolTip="刷新状态 (F5)"/>
+              </StackPanel>
             </Grid>
-          </ScrollViewer>
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="诊断" Tag="{StaticResource IconTerminal}">
+        <Grid MaxWidth="776" Margin="28,0" TextElement.FontSize="14">
+          <Grid.Resources>
+            <Style x:Key="DiagLabel" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+              <Setter Property="FontSize" Value="14"/>
+            </Style>
+            <Style x:Key="DiagValue" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+              <Setter Property="FontSize" Value="18"/>
+              <Setter Property="FontWeight" Value="Bold"/>
+              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+              <Setter Property="Margin" Value="0,0,12,0"/>
+              <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </Style>
+            <Style x:Key="DiagLink" TargetType="Button" BasedOn="{StaticResource Link}">
+              <Setter Property="Padding" Value="0"/>
+              <Setter Property="Height" Value="38"/>
+              <Setter Property="FontSize" Value="14"/>
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style x:Key="DiagMenuItem" TargetType="MenuItem">
+              <Setter Property="Height" Value="38"/>
+              <Setter Property="FontSize" Value="14"/>
+              <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="MenuItem">
+                    <Border Background="Transparent" CornerRadius="5" Padding="10,0" x:Name="Item">
+                      <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsHighlighted" Value="True">
+                        <Setter TargetName="Item" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                      </Trigger>
+                      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+            <DataTemplate x:Key="DiagLogRow">
+              <Grid Height="32" DataContext="{Binding Converter={StaticResource LogLineConverter}}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="126"/>
+                  <ColumnDefinition Width="127"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Text="{Binding Time}" FontFamily="Consolas" Foreground="{DynamicResource MutedBrush}" FontSize="15"/>
+                <TextBlock VerticalAlignment="Center" Grid.Column="1" x:Name="Source" Text="{Binding Source}" Foreground="{DynamicResource MutedBrush}" FontFamily="Consolas, Microsoft YaHei UI" FontSize="15"/>
+                <TextBlock VerticalAlignment="Center" Grid.Column="2" x:Name="Message" Text="{Binding Message}" ToolTip="{Binding Message}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource InkBrush}" FontFamily="Consolas, Microsoft YaHei UI" FontSize="15"/>
+              </Grid>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding ElementName=Source, Path=DataContext.Source}" Value="启动器">
+                  <Setter TargetName="Message" Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI"/>
+                  <Setter TargetName="Message" Property="FontSize" Value="15"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementName=Source, Path=DataContext.IsError}" Value="True">
+                  <Setter TargetName="Source" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                  <Setter TargetName="Message" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </Grid.Resources>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="84"/>
+            <RowDefinition Height="88"/>
+            <RowDefinition Height="86"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="80"/>
+          </Grid.RowDefinitions>
+          <Grid Margin="0,8,0,0">
+            <TextBlock Text="诊断" FontSize="27" FontWeight="Bold"/>
+            <Button HorizontalAlignment="Right" Width="138" Height="38" Content="复制诊断摘要" Command="{Binding CopyReportCommand}"
+                    ToolTip="仅含版本和检查状态，不含地址、路径、密钥和日志"/>
+          </Grid>
+          <Border Grid.Row="1" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineBrush}">
+            <Grid Margin="0,7,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="278*"/>
+                <ColumnDefinition Width="243*"/>
+                <ColumnDefinition Width="187*"/>
+                <ColumnDefinition Width="68"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="30"/>
+                <RowDefinition Height="32"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <TextBlock Text="托管进程" Style="{StaticResource DiagLabel}"/>
+              <TextBlock Grid.Column="1" Text="配置文件" Style="{StaticResource DiagLabel}"/>
+              <TextBlock Grid.Column="2" Text="本地 HTTP 响应" Style="{StaticResource DiagLabel}"/>
+              <TextBlock Grid.Row="1" Style="{StaticResource DiagValue}" Text="{Binding ProcessCheckText}"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource DiagValue}" Text="{Binding ConfigurationCheckText}"/>
+              <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource DiagValue}" Text="{Binding HttpCheckText}"/>
+              <Button Grid.Row="1" Grid.Column="3" HorizontalAlignment="Right" Style="{StaticResource DiagLink}" Height="32" Command="{Binding RefreshCommand}" ToolTip="刷新检查结果 (F5)" AutomationProperties.Name="刷新">
+                <StackPanel Orientation="Horizontal">
+                  <ContentControl ContentTemplate="{StaticResource IconRefreshCw}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <TextBlock Text="刷新" Foreground="{DynamicResource AccentBrush}"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="2" Height="40">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="158"/>
+              <ColumnDefinition Width="172"/>
+              <ColumnDefinition Width="104"/>
+            </Grid.ColumnDefinitions>
+            <Grid Height="38">
+              <TextBox x:Name="LogSearchBox" Text="{Binding LogSearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="搜索日志" AutomationProperties.AcceleratorKey="Ctrl+F"
+                       Height="38" FontSize="14" Padding="42,0,38,0" Style="{StaticResource DockSearchBox}"/>
+              <ContentControl ContentTemplate="{StaticResource IconSearch}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="14,0,0,0" IsHitTestVisible="False"/>
+              <Grid Margin="43,0,19,0" IsHitTestVisible="False">
+                <Grid.Style>
+                  <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding ElementName=LogSearchBox, Path=Text}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Grid.Style>
+                <TextBlock Text="搜索日志" Style="{StaticResource DiagLabel}"/>
+                <TextBlock Text="Ctrl+F" HorizontalAlignment="Right" Style="{StaticResource DiagLabel}" FontFamily="Consolas" FontSize="12"/>
+              </Grid>
+              <Button Width="34" HorizontalAlignment="Right" Margin="0,0,7,0" Foreground="{DynamicResource MutedBrush}" Click="OnClearLogSearch" AutomationProperties.Name="清除搜索" ToolTip="清除搜索 (Esc)">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource DiagLink}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding ElementName=LogSearchBox, Path=Text}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <ContentControl ContentTemplate="{StaticResource IconX}"/>
+              </Button>
+            </Grid>
+            <ComboBox Style="{x:Null}" Grid.Column="1" Margin="12,0,0,0" Height="38" AutomationProperties.Name="日志筛选" SelectedIndex="{Binding LogScope}" Foreground="{DynamicResource InkBrush}" FontSize="14">
+              <ComboBox.Template>
+                <ControlTemplate TargetType="ComboBox">
+                  <Grid>
+                    <ToggleButton Style="{x:Null}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" ClickMode="Press">
+                      <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                          <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6" x:Name="FilterBox">
+                            <Path Margin="0,0,18,0" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{DynamicResource MutedBrush}"/>
+                          </Border>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="FilterBox" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="FilterBox" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </ToggleButton.Template>
+                    </ToggleButton>
+                    <ContentPresenter Margin="15,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                    <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" IsOpen="{TemplateBinding IsDropDownOpen}">
+                      <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Background="{DynamicResource CardBrush}" BorderThickness="1" BorderBrush="{DynamicResource LineBrush}" CornerRadius="6" Padding="4">
+                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                      </Border>
+                    </Popup>
+                  </Grid>
+                </ControlTemplate>
+              </ComboBox.Template>
+              <ComboBox.ItemContainerStyle>
+                <Style TargetType="ComboBoxItem">
+                  <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Choice" Background="Transparent" Height="34" Padding="10,0" CornerRadius="4">
+                          <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/></Trigger>
+                          <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Choice" Property="Background" Value="{DynamicResource AccentSoftBrush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </ComboBox.ItemContainerStyle>
+              <ComboBoxItem Content="全部日志"/>
+              <ComboBoxItem Content="错误与失败"/>
+              <ComboBoxItem Content="启动器"/>
+              <ComboBoxItem Content="CPA 输出"/>
+            </ComboBox>
+            <Button Grid.Column="2" Command="{Binding CopyVisibleLogsCommand}" Style="{StaticResource DiagLink}" ToolTip="复制当前筛选结果（脱敏）" AutomationProperties.Name="复制当前结果">
+              <StackPanel Orientation="Horizontal">
+                <ContentControl ContentTemplate="{StaticResource IconCopy}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock Text="复制当前结果" Foreground="{DynamicResource AccentBrush}"/>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="3" Style="{StaticResource DiagLink}" Foreground="{DynamicResource InkBrush}" Width="86" HorizontalAlignment="Right" AutomationProperties.Name="更多操作" Click="OnMoreClick">
+              <StackPanel Orientation="Horizontal">
+                <ContentControl ContentTemplate="{StaticResource IconMoreHorizontal}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock Text="更多操作"/>
+              </StackPanel>
+              <Button.ContextMenu>
+                <ContextMenu Placement="Bottom" HorizontalOffset="-124" VerticalOffset="6" Width="210" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                  <ContextMenu.Template>
+                    <ControlTemplate TargetType="ContextMenu">
+                      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="6">
+                        <ItemsPresenter/>
+                      </Border>
+                    </ControlTemplate>
+                  </ContextMenu.Template>
+                  <MenuItem Style="{StaticResource DiagMenuItem}" Command="{Binding CopyLogsCommand}">
+                    <MenuItem.Header><TextBlock Foreground="{DynamicResource InkBrush}" Text="{Binding DiagnosticLines.Count, StringFormat='复制全部 {0} 行'}"/></MenuItem.Header>
+                  </MenuItem>
+                  <MenuItem Style="{StaticResource DiagMenuItem}" Command="{Binding ExportLogsCommand}">
+                    <MenuItem.Header><TextBlock Foreground="{DynamicResource InkBrush}" Text="{Binding DiagnosticLines.Count, StringFormat='导出全部 {0} 行…'}"/></MenuItem.Header>
+                  </MenuItem>
+                  <Separator Height="1" Margin="6,2" Background="{DynamicResource LineBrush}"/>
+                  <MenuItem Style="{StaticResource DiagMenuItem}" Header="清空日志…" Foreground="{DynamicResource ErrorBrush}" Command="{Binding ClearLogsCommand}"/>
+                </ContextMenu>
+              </Button.ContextMenu>
+            </Button>
+          </Grid>
+          <Grid Grid.Row="3">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="39"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineBrush}">
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding ElementName=DiagnosticListBox, Path=HasItems}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
+              <Grid Margin="0,0,0,5">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="126"/>
+                  <ColumnDefinition Width="127"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="时间" Style="{StaticResource DiagLabel}" FontSize="13"/>
+                <TextBlock Grid.Column="1" Text="来源" Style="{StaticResource DiagLabel}" FontSize="13"/>
+                <TextBlock Grid.Column="2" Text="消息" Style="{StaticResource DiagLabel}" FontSize="13"/>
+              </Grid>
+            </Border>
+            <ListBox Grid.Row="1" x:Name="DiagnosticListBox" AutomationProperties.Name="诊断日志" Margin="0,7,0,0" Style="{StaticResource DockLogList}"
+                     ItemTemplate="{StaticResource DiagLogRow}" ItemsSource="{Binding DiagnosticView}" Background="Transparent" BorderThickness="0"
+                     SelectionMode="Extended" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsVisibleChanged="OnDiagnosticVisibilityChanged">
+              <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="4">
+                          <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource PanelBrush}"/></Trigger>
+                          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoftBrush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </ListBox.ItemContainerStyle>
+            </ListBox>
+            <Grid Grid.RowSpan="2" VerticalAlignment="Center" Height="136" Margin="0,12,0,0">
+              <Grid.Style>
+                <Style TargetType="Grid">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding ElementName=DiagnosticListBox, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Grid.Style>
+              <StackPanel HorizontalAlignment="Center">
+                <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DiagnosticLines.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </StackPanel.Style>
+                <TextBlock Text="没有匹配的日志" FontWeight="Bold" FontSize="18" Height="27" TextAlignment="Center"/>
+                <TextBlock Text="{Binding DiagnosticLines.Count, StringFormat='试试其他关键词，或清除筛选条件查看全部 {0} 行。'}" Style="{StaticResource DiagLabel}" Margin="0,15,0,0"/>
+                <Button Content="清除筛选" Command="{Binding ClearLogFiltersCommand}" Width="136" Height="38" Margin="0,30,0,0"/>
+              </StackPanel>
+              <StackPanel HorizontalAlignment="Center">
+                <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DiagnosticLines.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </StackPanel.Style>
+                <TextBlock Text="暂无日志" FontWeight="Bold" FontSize="18" Height="27" TextAlignment="Center"/>
+                <TextBlock Text="{Binding EmptyLogHint}" Style="{StaticResource DiagLabel}" Margin="0,15,0,0"/>
+              </StackPanel>
+            </Grid>
+          </Grid>
+          <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineBrush}" Padding="0,0,0,24">
+            <Grid>
+              <TextBlock Style="{StaticResource DiagLabel}">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="显示 {0} / {1} 行">
+                    <Binding ElementName="DiagnosticListBox" Path="Items.Count"/>
+                    <Binding Path="DiagnosticLines.Count"/>
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <CheckBox Content="跟随最新日志" Margin="129,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsChecked="{Binding AutoScrollLogs}" Checked="OnFollowLogsChecked"
+                        Foreground="{DynamicResource InkBrush}" ToolTip="最多保留 400 行">
+                <CheckBox.Template>
+                  <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent" Height="32">
+                      <Border x:Name="TickBox" BorderBrush="{DynamicResource MutedBrush}" CornerRadius="1" BorderThickness="1" Width="15" Height="15" Margin="0,0,10,0">
+                        <Path x:Name="Tick" Visibility="Collapsed" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.2" Data="M0,4 L3,7 10,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <ContentPresenter VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="TickBox" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                      </Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TickBox" Property="Background" Value="{DynamicResource AccentSoftBrush}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </CheckBox.Template>
+              </CheckBox>
+              <TextBlock Text="复制和导出会遮盖常见敏感信息，分享前请复核。" Margin="0,0,6,0" Style="{StaticResource DiagLabel}" FontSize="13" HorizontalAlignment="Right"/>
+            </Grid>
+          </Border>
         </Grid>
       </TabItem>
+
+      <TabItem Header="设置" Tag="{StaticResource IconSettings2}">
+        <Grid Margin="28,0">
+          <Grid.Resources>
+            <Style x:Key="SettingsTitle" TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+              <Setter Property="FontSize" Value="17"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+              <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="SettingsNote" TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+              <Setter Property="FontSize" Value="14"/>
+              <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="SettingsValue" TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+              <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Microsoft YaHei UI"/>
+              <Setter Property="FontSize" Value="14"/>
+              <Setter Property="VerticalAlignment" Value="Center"/>
+              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+              <Setter Property="Margin" Value="0,0,12,0"/>
+              <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </Style>
+            <Style x:Key="SettingsLink" TargetType="Button" BasedOn="{StaticResource Link}">
+              <Setter Property="Foreground" Value="{DynamicResource LinkBrush}"/>
+              <Setter Property="FontSize" Value="14"/>
+              <Setter Property="Height" Value="34"/>
+              <Setter Property="Padding" Value="0"/>
+              <Setter Property="HorizontalAlignment" Value="Right"/>
+              <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="SettingsToggle" TargetType="CheckBox">
+              <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+              <Setter Property="FontSize" Value="15"/>
+              <Setter Property="Height" Value="36"/>
+              <Setter Property="VerticalAlignment" Value="Center"/>
+              <Setter Property="Cursor" Value="Hand"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="CheckBox">
+                    <DockPanel Background="Transparent">
+                      <Border x:Name="Track" DockPanel.Dock="Right" Width="38" Height="21" CornerRadius="11" BorderThickness="1" BorderBrush="{DynamicResource MutedBrush}" VerticalAlignment="Center">
+                        <Ellipse x:Name="Thumb" Width="13" Height="13" Margin="3,0" Fill="{DynamicResource MutedBrush}" HorizontalAlignment="Left"/>
+                      </Border>
+                      <ContentPresenter VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                        <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                        <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource DockPrimaryForegroundBrush}"/>
+                      </Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Opacity" Value="0.8"/></Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource InkBrush}"/></Trigger>
+                      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+            <Style x:Key="AppearanceRadio" TargetType="RadioButton">
+              <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+              <Setter Property="FontSize" Value="15"/>
+              <Setter Property="Cursor" Value="Hand"/>
+              <Setter Property="Height" Value="36"/>
+              <Setter Property="Width" Value="72"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="RadioButton">
+                    <StackPanel Background="Transparent" Orientation="Horizontal">
+                      <Grid Width="16" Height="16" Margin="0,0,9,0">
+                        <Ellipse x:Name="Ring" Stroke="{DynamicResource MutedBrush}"/>
+                        <Ellipse x:Name="Dot" Margin="3" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                      </Grid>
+                      <ContentPresenter VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+                        <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+                      </Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource AccentBrush}"/></Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="StrokeThickness" Value="2"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+            <Style x:Key="SettingsTab" TargetType="TabItem">
+              <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+              <Setter Property="FontSize" Value="15"/>
+              <Setter Property="Cursor" Value="Hand"/>
+              <Setter Property="Margin" Value="0,0,58,0"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="TabItem">
+                    <Border Background="Transparent" x:Name="TabLine" BorderThickness="0,0,0,2" BorderBrush="Transparent">
+                      <ContentPresenter ContentSource="Header" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource LinkBrush}"/></Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TabLine" Property="BorderBrush" Value="{DynamicResource MutedBrush}"/></Trigger>
+                      <Trigger Property="IsSelected" Value="True">
+                        <Setter TargetName="TabLine" Property="TextElement.FontWeight" Value="SemiBold"/>
+                        <Setter Property="Foreground" Value="{DynamicResource LinkBrush}"/>
+                        <Setter TargetName="TabLine" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </Grid.Resources>
+          <Grid MaxWidth="776" MaxHeight="594" VerticalAlignment="Stretch">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="78*"/>
+              <RowDefinition Height="516*"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="设置" FontSize="26" FontWeight="Bold" Margin="0,8,0,0" VerticalAlignment="Center"/>
+            <TabControl Style="{x:Null}" Grid.Row="1" x:Name="SettingsTabs" SelectedIndex="{Binding SettingsPage, Mode=TwoWay}" ItemContainerStyle="{StaticResource SettingsTab}" FontSize="14" Foreground="{DynamicResource InkBrush}">
+              <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                  <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="54"/><RowDefinition/></Grid.RowDefinitions>
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"/>
+                    <StackPanel Orientation="Horizontal" IsItemsHost="True" KeyboardNavigation.TabIndex="1"/>
+                    <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" TextElement.FontWeight="Normal" TextElement.FontSize="14" Cursor="Arrow"/>
+                  </Grid>
+                </ControlTemplate>
+              </TabControl.Template>
+              <TabItem Header="常规">
+                <Grid IsEnabled="{Binding CanEditSettings}">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="26*"/><RowDefinition Height="40*"/>
+                    <RowDefinition Height="58*"/><RowDefinition Height="58*"/><RowDefinition Height="58*"/>
+                    <RowDefinition Height="58*"/><RowDefinition Height="26*"/><RowDefinition Height="28*"/>
+                    <RowDefinition Height="92*"/><RowDefinition Height="38*"/>
+                  </Grid.RowDefinitions>
+                  <TextBlock Grid.Row="1" Style="{StaticResource SettingsTitle}" Text="启动与退出"/>
+                  <CheckBox Grid.Row="2" Style="{StaticResource SettingsToggle}" Content="登录 Windows 时打开 CPA Dock" IsChecked="{Binding LaunchOnWindowsStartup}"/>
+                  <Grid Grid.Row="3">
+                    <CheckBox Style="{StaticResource SettingsToggle}" Content="打开 CPA Dock 时自动启动 CPA" IsChecked="{Binding AutoStartService}"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,130,0" IsEnabled="{Binding AutoStartService}">
+                      <TextBlock Text="延迟" Style="{StaticResource SettingsNote}"/>
+                      <hc:NumericUpDown Width="56" Height="34" Margin="16,0,11,0" Padding="3,0" Minimum="0" Maximum="300" DecimalPlaces="0" Value="{Binding AutoStartDelaySeconds, Mode=TwoWay}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="启动延迟秒数" ToolTip="0 至 300 秒" FontSize="14" Background="{DynamicResource CardBrush}" Foreground="{DynamicResource InkBrush}" BorderBrush="{DynamicResource LineBrush}"/>
+                      <TextBlock Text="秒" Style="{StaticResource SettingsNote}"/>
+                    </StackPanel>
+                  </Grid>
+                  <CheckBox Grid.Row="4" Style="{StaticResource SettingsToggle}" Content="CPA 就绪后打开管理页" IsChecked="{Binding OpenManagementPageAfterStart}"/>
+                  <CheckBox Grid.Row="5" Style="{StaticResource SettingsToggle}" Content="关闭窗口时收起到托盘" IsChecked="{Binding MinimizeToTrayOnClose}"/>
+                  <TextBlock Grid.Row="6" Style="{StaticResource SettingsNote}" Text="收起后服务继续运行。如需退出 CPA Dock，请右键点击托盘图标。" Margin="0,-12,0,0"/>
+                  <Border Grid.Row="7" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"/>
+                  <TextBlock Grid.Row="8" Text="外观" Style="{StaticResource SettingsTitle}"/>
+                  <StackPanel Grid.Row="8" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <RadioButton Content="浅色" Style="{StaticResource AppearanceRadio}" GroupName="DockTheme" IsChecked="{Binding IsLightMode, Mode=OneWay}" Command="{Binding SetLightThemeCommand}" Margin="0,0,20,0"/>
+                    <RadioButton Content="深色" Style="{StaticResource AppearanceRadio}" GroupName="DockTheme" IsChecked="{Binding IsDarkMode, Mode=OneWay}" Command="{Binding SetDarkThemeCommand}"/>
+                  </StackPanel>
+                </Grid>
+              </TabItem>
+              <TabItem Header="服务与连接">
+                <Grid>
+                  <Grid Visibility="{Binding InstallationSummaryVisibility}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="132"/><ColumnDefinition/><ColumnDefinition Width="126"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="14*"/><RowDefinition Height="48*"/><RowDefinition Height="48*"/><RowDefinition Height="48*"/>
+                      <RowDefinition Height="12*"/><RowDefinition Height="14*"/><RowDefinition Height="44*"/>
+                      <RowDefinition Height="48*"/><RowDefinition Height="48*"/><RowDefinition Height="48*"/><RowDefinition Height="48*"/>
+                      <RowDefinition Height="42*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="1" Text="服务文件" Style="{StaticResource SettingsTitle}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding InstallationLockHint}" Style="{StaticResource SettingsNote}"/>
+                    <Button Grid.Row="1" Grid.Column="1" Content="更换文件" Command="{Binding EditInstallationCommand}" Visibility="{Binding ChangeInstallationVisibility}" Style="{StaticResource SettingsLink}" HorizontalAlignment="Left" AutomationProperties.Name="选择已有安装"/>
+                    <Button Grid.Row="1" Grid.Column="2" Command="{Binding ToggleConfigurationInfoVisibilityCommand}" Style="{StaticResource SettingsLink}" ToolTip="{Binding ConfigurationInfoVisibilityToolTip}" AutomationProperties.Name="{Binding ConfigurationVisibilityActionText}">
+                      <StackPanel Orientation="Horizontal">
+                        <ContentControl Foreground="{DynamicResource LinkBrush}" Margin="0,0,6,0" VerticalAlignment="Center">
+                          <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                              <Setter Property="ContentTemplate" Value="{StaticResource IconEye}"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsConfigurationInfoHidden}" Value="True">
+                                  <Setter Property="ContentTemplate" Value="{StaticResource IconEyeOff}"/>
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </ContentControl.Style>
+                        </ContentControl>
+                        <TextBlock Foreground="{DynamicResource LinkBrush}" VerticalAlignment="Center">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Setter Property="Text" Value="隐藏路径"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsConfigurationInfoHidden}" Value="True"><Setter Property="Text" Value="显示路径"/></DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </StackPanel>
+                    </Button>
+                    <Border Grid.Row="4" Grid.ColumnSpan="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"/>
+                    <TextBlock Grid.Row="6" Text="连接与目录" Style="{StaticResource SettingsTitle}"/>
+                    <TextBlock Grid.Row="2" Text="CPA 程序" Style="{StaticResource SettingsNote}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ExecutablePathDisplay}" Style="{StaticResource SettingsValue}"/>
+                    <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource SettingsLink}" Command="{Binding OpenExecutableDirCommand}" Content="打开目录" AutomationProperties.Name="打开程序目录"/>
+                    <TextBlock Grid.Row="3" Text="配置文件" Style="{StaticResource SettingsNote}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ConfigPathDisplay}" Style="{StaticResource SettingsValue}" Margin="0,0,40,0"/>
+                    <Button Grid.Row="3" Grid.Column="2" Style="{StaticResource SettingsLink}" Command="{Binding OpenConfigurationFileCommand}" Content="编辑配置" AutomationProperties.Name="编辑配置文件"/>
+                    <TextBlock Grid.Row="7" Text="监听地址" Style="{StaticResource SettingsNote}"/>
+                    <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding ListenerDisplay}" Style="{StaticResource SettingsValue}"/>
+                    <Button Grid.Row="7" Grid.Column="2" Style="{StaticResource SettingsLink}" Command="{Binding CopyServiceUrlCommand}" Content="复制地址" AutomationProperties.Name="复制服务地址"/>
+                    <TextBlock Grid.Row="8" Text="管理页" Style="{StaticResource SettingsNote}"/>
+                    <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding ManagementUrlDisplay}" Style="{StaticResource SettingsValue}"/>
+                    <Button Grid.Row="8" Grid.Column="2" Style="{StaticResource SettingsLink}" Command="{Binding OpenManagementCommand}" Content="打开管理页 ↗" AutomationProperties.Name="打开管理页"/>
+                    <TextBlock Grid.Row="9" Text="凭证目录" Style="{StaticResource SettingsNote}"/>
+                    <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding AuthDirectoryDisplay}" Style="{StaticResource SettingsValue}" Margin="0,0,44,0"/>
+                    <Button Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingsLink}" Margin="0,0,88,0"
+                            Content="导入凭证" Command="{Binding ImportCredentialsCommand}"/>
+                    <Button Grid.Row="9" Grid.Column="2" Style="{StaticResource SettingsLink}" Command="{Binding OpenAuthDirectoryCommand}" Content="打开目录" AutomationProperties.Name="打开凭证目录"/>
+                    <TextBlock Grid.Row="10" Text="日志目录" Style="{StaticResource SettingsNote}"/>
+                    <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding LogDirectoryDisplay}" Style="{StaticResource SettingsValue}"/>
+                    <Button Grid.Row="10" Grid.Column="2" Style="{StaticResource SettingsLink}" Command="{Binding OpenLogsCommand}" Content="打开目录" AutomationProperties.Name="打开日志目录"/>
+                    <Button Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SettingsLink}" Margin="0,0,88,0" Content="打开目录" Command="{Binding OpenConfigDirCommand}" AutomationProperties.Name="打开配置目录"/>
+                  </Grid>
+                  <Grid Visibility="{Binding InstallationEditorVisibility}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="134"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="24*"/><RowDefinition Height="42*"/><RowDefinition Height="34*"/>
+                      <RowDefinition Height="14*"/><RowDefinition Height="68*"/><RowDefinition Height="68*"/>
+                      <RowDefinition Height="15*"/><RowDefinition Height="66*"/><RowDefinition Height="12*"/>
+                      <RowDefinition Height="56*"/><RowDefinition Height="63*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="使用已有安装" Style="{StaticResource SettingsTitle}" FontSize="19"/>
+                    <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource SettingsLink}" Visibility="{Binding IsConfigurationInfoHidden, Converter={StaticResource BoolVisibility}}" Content="显示路径" Command="{Binding ToggleConfigurationInfoVisibilityCommand}"/>
+                    <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="选择 CPA 程序及配套的 YAML 配置文件。两项都选好后再保存。" Style="{StaticResource SettingsNote}" FontSize="15"/>
+                    <TextBlock Grid.Row="4" Text="CPA 程序" FontSize="15"/>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DraftExecutableDisplay}" Style="{StaticResource SettingsValue}" FontSize="15"/>
+                    <Button Grid.Row="4" Grid.Column="2" Content="选择程序…" Command="{Binding BrowseExecutableCommand}" Width="120" Height="38" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="5" Text="配置文件" FontSize="15"/>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DraftConfigDisplay}" Style="{StaticResource SettingsValue}" FontSize="15"/>
+                    <Button Grid.Row="5" Grid.Column="2" Content="选择配置…" Command="{Binding BrowseConfigCommand}" Width="120" Height="38" HorizontalAlignment="Right"/>
+                    <Border Grid.Row="6" Grid.ColumnSpan="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"/>
+                    <TextBlock Grid.Row="7" Grid.ColumnSpan="3" Style="{StaticResource SettingsNote}" Text="切换配置后，需要使用新配置对应的管理密钥。"/>
+                    <TextBlock Grid.Row="9" Grid.ColumnSpan="2" Text="{Binding InstallationError}" Foreground="{DynamicResource ErrorBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,126,0" AutomationProperties.LiveSetting="Polite"/>
+                    <StackPanel Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                      <Button Content="取消" Command="{Binding CancelInstallationCommand}" Background="Transparent" BorderThickness="0" Width="86" Height="38" Margin="0,0,18,0"/>
+                      <Button Content="保存并检查" Command="{Binding SaveInstallationCommand}" Style="{StaticResource Primary}" Width="139" Height="38"/>
+                    </StackPanel>
+                  </Grid>
+                </Grid>
+              </TabItem>
+              <TabItem Header="版本与更新">
+                <Grid>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="24*"/><RowDefinition Height="42*"/>
+                    <RowDefinition Height="121*"/><RowDefinition Height="118*"/>
+                    <RowDefinition Height="98*"/><RowDefinition Height="36*"/><RowDefinition Height="23*"/>
+                  </Grid.RowDefinitions>
+                  <TextBlock Grid.Row="1" Text="已安装的版本" Style="{StaticResource SettingsTitle}"/>
+                  <Button Grid.Row="1" Style="{StaticResource SettingsLink}" Command="{Binding CheckAllUpdatesCommand}" AutomationProperties.Name="检查全部更新">
+                    <StackPanel Orientation="Horizontal">
+                      <ContentControl ContentTemplate="{StaticResource IconRefreshCw}" VerticalAlignment="Center" Foreground="{DynamicResource LinkBrush}" Margin="0,0,8,0"/>
+                      <TextBlock Text="检查全部更新" Foreground="{DynamicResource LinkBrush}"/>
+                    </StackPanel>
+                  </Button>
+                  <Border Grid.Row="2" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineBrush}">
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="142"/></Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="154"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                          <TextBlock Text="CPA Dock" Style="{StaticResource SettingsTitle}"/>
+                          <TextBlock Grid.Column="1" Text="{Binding LauncherCurrentVersionDisplay}" Style="{StaticResource SettingsValue}" Foreground="{DynamicResource MutedBrush}" MaxWidth="145"/>
+                          <TextBlock Grid.Column="2" Text="{Binding LauncherUpdateStatusText}" ToolTip="{Binding LauncherUpdateStatusText}" Style="{StaticResource SettingsNote}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"/>
+                        </Grid>
+                        <TextBlock Text="更新时只重启启动器，CPA 会继续运行。" Style="{StaticResource SettingsNote}" Margin="0,13,0,0"/>
+                      </StackPanel>
+                      <Button Grid.Column="1" Content="{Binding LauncherUpdateActionText}" Command="{Binding CheckLauncherUpdateCommand}" Height="38" Width="126" HorizontalAlignment="Right" AutomationProperties.Name="查看 CPA Dock 更新"/>
+                      <ProgressBar Height="3" Grid.ColumnSpan="2" Margin="0,0,0,6" VerticalAlignment="Bottom" Value="{Binding LauncherUpdateProgress, Mode=OneWay}" Visibility="{Binding LauncherUpdateProgressVisibility}" Foreground="{DynamicResource AccentBrush}"/>
+                    </Grid>
+                  </Border>
+                  <Border Grid.Row="3" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineBrush}">
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="142"/></Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="154"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                          <TextBlock Text="CLIProxyAPI" Style="{StaticResource SettingsTitle}"/>
+                          <TextBlock Grid.Column="1" Text="{Binding CurrentCpaVersionDisplay}" Style="{StaticResource SettingsValue}" Foreground="{DynamicResource MutedBrush}" MaxWidth="145"/>
+                          <TextBlock Grid.Column="2" Text="{Binding UpdateStatusText}" ToolTip="{Binding UpdateStatusText}" Style="{StaticResource SettingsNote}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"/>
+                        </Grid>
+                        <TextBlock Text="更新时会启动新版 CPA，检查服务能否正常响应。" Style="{StaticResource SettingsNote}" Margin="0,13,0,0"/>
+                      </StackPanel>
+                      <Button Grid.Column="1" Content="{Binding UpdateActionText}" Command="{Binding CheckForUpdateCommand}" Height="38" Width="126" HorizontalAlignment="Right" AutomationProperties.Name="查看 CLIProxyAPI 更新"/>
+                      <ProgressBar Height="3" Grid.ColumnSpan="2" Margin="0,0,0,6" VerticalAlignment="Bottom" Value="{Binding UpdateProgress, Mode=OneWay}" Visibility="{Binding UpdateProgressVisibility}" Foreground="{DynamicResource AccentBrush}"/>
+                    </Grid>
+                  </Border>
+                  <CheckBox Grid.Row="4" Style="{StaticResource SettingsToggle}" Content="打开 CPA Dock 时检查 CPA 更新" IsChecked="{Binding CheckForUpdatesOnStartup}" IsEnabled="{Binding CanEditSettings}"/>
+                  <StackPanel Grid.Row="5" Orientation="Horizontal" VerticalAlignment="Center" Height="36" Margin="0,-18,0,0">
+                    <Button Style="{StaticResource SettingsLink}" Content="CPA Dock 项目页 ↗" Command="{Binding OpenRepositoryCommand}" Margin="0,0,44,0"/>
+                    <Button Style="{StaticResource SettingsLink}" Content="CLIProxyAPI 项目页 ↗" Command="{Binding OpenCpaRepositoryCommand}"/>
+                  </StackPanel>
+                </Grid>
+              </TabItem>
+            </TabControl>
+          </Grid>
+        </Grid>
+      </TabItem>
+
+
     </TabControl>
     <Border Background="#6623262C" Visibility="{Binding IsTokenDropOverlayVisible, Converter={StaticResource BoolVisibility}}" IsHitTestVisible="False">
       <Border Style="{StaticResource Card}" Width="480" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="36" BorderBrush="{Binding TokenDropAccentBrush}" BorderThickness="2">
@@ -853,5 +1277,30 @@
       </Border>
     </Border>
     <StackPanel x:Name="MainGrowlPanel" HorizontalAlignment="Right" VerticalAlignment="Top" Width="360" Margin="0,72,24,0" Panel.ZIndex="20"/>
+    <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" IsHitTestVisible="False" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+            Background="{DynamicResource AccentSoftBrush}" CornerRadius="7" MaxWidth="620" Padding="18,10"
+            Visibility="{Binding IsImportNoticeVisible, Converter={StaticResource BoolVisibility}}" Panel.ZIndex="40">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Margin" Value="0,0,0,8"/>
+          <Style.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding SelectedPage}" Value="0"/>
+                <Condition Binding="{Binding IsRecentExpanded}" Value="False"/>
+              </MultiDataTrigger.Conditions>
+              <Setter Property="Margin" Value="0,0,0,72"/>
+            </MultiDataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel>
+        <Path Stroke="#079748" Data="M0,5 L4,9 12,1" StrokeThickness="1.4" Margin="0,0,9,0" VerticalAlignment="Center"
+              Visibility="{Binding CopyNoticeVisibility}"/>
+        <TextBlock Text="{Binding ImportNoticeText}" FontSize="14" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite"/>
+      </DockPanel>
+    </Border>
+    <Border x:Name="ModalShade" Background="#34172238" Visibility="Collapsed" Panel.ZIndex="100"/>
   </Grid>
 </hc:Window>

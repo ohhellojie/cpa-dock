@@ -24,5 +24,7 @@ public sealed class LauncherSettings
 
     public string? LastInstalledCpaVersion { get; set; }
 
+    public string? ManagementKeyConfigPath { get; set; }
+
     public string? ManagementSecretKey { get; set; }
 }
