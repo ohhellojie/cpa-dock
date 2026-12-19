@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [使用与恢复](usage.md) · [Windows 构建流程](../.github/workflows/windows.yml)
 
-在 Windows 上安装 .NET 8 SDK。桌面界面使用 WPF 和 [HandyControl](https://github.com/HandyOrg/HandyControl)。运行测试只需要 .NET 工具链，公开内容检查和打包还需要 Python 3.12 或更高版本。
+在 Windows 上安装 .NET 8 SDK。桌面界面使用 WPF 和 [HandyControl](https://github.com/HandyOrg/HandyControl)。部分集成测试还会调用 Windows PowerShell 和 .NET Framework 的 C# 编译器。公开内容检查和打包还需要 Python 3.12 或更高版本。
 
 ## 运行与测试
 
@@ -21,7 +21,7 @@ CPA Dock 沿用 `CPALauncher` 项目名和设置目录。调试前先退出正�
 
 | 想了解的行为 | 实现与测试 |
 | --- | --- |
-| 服务有响应时，为什么还显示「外部运行」？ | [MainViewModel](../src/CPALauncher.Wpf/ViewModels/MainViewModel.cs) 将 [HTTP 探测结果](../src/CPALauncher.Wpf/Services/ServiceProbe.cs)和 [CpaProcessManager](../src/CPALauncher.Wpf/Services/CpaProcessManager.cs) 的托管进程状态一起判断。见[生命周期测试](../tests/CPALauncher.Wpf.Tests/CpaLifecycleTests.cs)。 |
+| 为什么概览显示「地址有响应，未托管」？ | [状态判断](../src/CPALauncher.Wpf/ViewModels/MainViewModel.cs)同时检查 [HTTP 响应](../src/CPALauncher.Wpf/Services/ServiceProbe.cs)和[托管进程](../src/CPALauncher.Wpf/Services/CpaProcessManager.cs)。地址返回 2xx 且没有托管进程时，[概览](../src/CPALauncher.Wpf/ViewModels/MainViewModel.Overview.cs)显示「地址有响应，未托管」，[诊断页](../src/CPALauncher.Wpf/ViewModels/MainViewModel.Experience.cs)的「托管进程」显示「外部运行」。见[状态测试](../tests/CPALauncher.Wpf.Tests/LauncherExperienceTests.cs)。 |
 | 如何分享排查信息？ | [诊断摘要](../src/CPALauncher.Wpf/ViewModels/MainViewModel.Overview.cs)只拼接状态字段。[日志脱敏](../src/CPALauncher.Wpf/Services/DiagnosticLogRedactor.cs)处理复制和导出的文本，界面使用[单独的日志格式](../src/CPALauncher.Wpf/Views/LogLineConverter.cs)。 |
 | 导入凭证后，谁负责重启？ | [TokenImportService](../src/CPALauncher.Wpf/Services/TokenImportService.cs) 检查并写入文件，视图模型根据当前服务状态决定后续动作。见[凭证生效测试](../tests/CPALauncher.Wpf.Tests/MainViewModelTokenImportActivationTests.cs)。 |
 | CPA 更新失败后，如何恢复到先前状态？ | [CpaUpdateCoordinator](../src/CPALauncher.Wpf/Services/CpaUpdateCoordinator.cs) 协调替换、启动检查和回滚。见[更新事务测试](../tests/CPALauncher.Wpf.Tests/CpaTransactionTests.cs)。 |
