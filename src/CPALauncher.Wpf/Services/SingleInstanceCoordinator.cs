@@ -42,7 +42,8 @@ internal sealed class SingleInstanceCoordinator : IDisposable
 
         _onActivationRequested = onActivationRequested;
         _listenCancellation = new CancellationTokenSource();
-        _listenTask = Task.Run(() => ListenAsync(_listenCancellation.Token));
+        // Create the first pipe before returning. A second launch may arrive before the thread pool runs a queued job.
+        _listenTask = ListenAsync(_listenCancellation.Token);
     }
 
     public void RequestActivation(string[] args)
@@ -78,10 +79,11 @@ internal sealed class SingleInstanceCoordinator : IDisposable
                     PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous);
 
-                await server.WaitForConnectionAsync(cancellationToken);
+                await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
                 using var reader = new StreamReader(server);
-                var payload = await reader.ReadToEndAsync();
+                var payload = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
                 var args = DeserializeArgs(payload);
+                cancellationToken.ThrowIfCancellationRequested();
                 _onActivationRequested?.Invoke(args);
             }
             catch (OperationCanceledException)
@@ -90,10 +92,9 @@ internal sealed class SingleInstanceCoordinator : IDisposable
             }
             catch
             {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    break;
-                }
+                if (cancellationToken.IsCancellationRequested) break;
+                // Back off when the previous instance is still releasing the pipe.
+                await Task.Delay(100).ConfigureAwait(false);
             }
         }
     }
